@@ -222,6 +222,121 @@
     }
   }
 
+  function normalizeCustomerKey(str) {
+    return foldVi(str).replace(/[^a-z0-9]/g, "");
+  }
+
+  function mergeNonEmptyField(incoming, existing) {
+    const val = incoming != null ? String(incoming).trim() : "";
+    return val || String(existing != null ? existing : "").trim();
+  }
+
+  function mergeCustomersIntoLocalCache(list) {
+    const storageKey = (cfg.STORAGE_KEYS && cfg.STORAGE_KEYS.CUSTOMER_PROFILES_LOCAL) || "ml_customer_profiles_v1";
+    const map = readStorage(storageKey, {}) || {};
+    (Array.isArray(list) ? list : []).forEach((item) => {
+      if (!item || typeof item !== "object") return;
+      const companyName = String(item.companyName || item.quoteName || "").trim();
+      const quoteName = String(item.quoteName || item.companyName || "").trim();
+      if (!companyName && !quoteName) return;
+      const k1 = normalizeCustomerKey(companyName);
+      const k2 = normalizeCustomerKey(quoteName);
+      const prev = (k1 && map[k1]) || (k2 && map[k2]) || {};
+      const merged = {
+        id: mergeNonEmptyField(item.id, prev.id),
+        companyName: mergeNonEmptyField(companyName, prev.companyName),
+        quoteName: mergeNonEmptyField(quoteName, prev.quoteName),
+        mst: mergeNonEmptyField(item.mst, prev.mst),
+        address: mergeNonEmptyField(item.address, prev.address),
+        phone: mergeNonEmptyField(item.phone, prev.phone),
+        rep: mergeNonEmptyField(item.rep, prev.rep),
+        position: mergeNonEmptyField(item.position, prev.position),
+        bank: mergeNonEmptyField(item.bank, prev.bank),
+        contactName: mergeNonEmptyField(item.contactName, prev.contactName),
+        contactPhone: mergeNonEmptyField(item.contactPhone, prev.contactPhone),
+        deliveryAddress: mergeNonEmptyField(item.deliveryAddress, prev.deliveryAddress),
+        nvkd: mergeNonEmptyField(item.nvkd, prev.nvkd),
+        lastQuoteNo: mergeNonEmptyField(item.lastQuoteNo, prev.lastQuoteNo),
+        updatedAt: item.updatedAt || prev.updatedAt || new Date().toISOString()
+      };
+      if (k1) map[k1] = merged;
+      if (k2) map[k2] = merged;
+    });
+    writeStorage(storageKey, map);
+    return map;
+  }
+
+  function buildCustomerRecordFromQuote(quoteObj) {
+    if (!quoteObj || typeof quoteObj !== "object") return null;
+    const legal = quoteObj.customerLegal && typeof quoteObj.customerLegal === "object" ? quoteObj.customerLegal : {};
+    const quoteName = String(quoteObj.tenKhachHang || "").trim();
+    const companyName = String(legal.companyName || quoteName || "").trim();
+    if (!companyName && !quoteName) return null;
+    return {
+      id: legal.id || "",
+      companyName,
+      quoteName: quoteName || companyName,
+      mst: legal.mst || "",
+      address: legal.address || "",
+      phone: legal.phone || "",
+      rep: legal.rep || "",
+      position: legal.position || "",
+      bank: legal.bank || "",
+      contactName: String(quoteObj.nguoiLienHe || "").trim(),
+      contactPhone: String(quoteObj.telKh || "").trim(),
+      deliveryAddress: String(quoteObj.diaChi || "").trim(),
+      nvkd: String(quoteObj.tenNvkd || "").trim(),
+      lastQuoteNo: String(quoteObj.soBg || "").trim(),
+      updatedAt: new Date().toISOString()
+    };
+  }
+
+  async function fetchCustomers() {
+    const scriptUrl = getAppsScriptUrl();
+    if (scriptUrl) {
+      try {
+        const res = await fetchAppsScript(scriptUrl, { action: "customers" });
+        if (Array.isArray(res.customers)) {
+          mergeCustomersIntoLocalCache(res.customers);
+          return res.customers;
+        }
+      } catch {
+        // Ignore if remote Apps Script has not published the new version yet
+      }
+    }
+    return [];
+  }
+
+  async function saveCustomer(customerObj) {
+    if (!customerObj || typeof customerObj !== "object") {
+      return { synced: false, error: "Thiếu dữ liệu khách hàng" };
+    }
+    mergeCustomersIntoLocalCache([customerObj]);
+    const scriptUrl = getAppsScriptUrl();
+    if (!scriptUrl) {
+      return { synced: false, customer: customerObj };
+    }
+    try {
+      const res = await postAppsScript(scriptUrl, { action: "saveCustomer", customer: customerObj });
+      if (Array.isArray(res.customers)) {
+        mergeCustomersIntoLocalCache(res.customers);
+      } else if (res.customer) {
+        mergeCustomersIntoLocalCache([res.customer]);
+      }
+      return {
+        synced: true,
+        customer: res.customer || customerObj,
+        customers: Array.isArray(res.customers) ? res.customers : null
+      };
+    } catch (err) {
+      return {
+        synced: false,
+        error: err && err.message ? err.message : String(err),
+        customer: customerObj
+      };
+    }
+  }
+
   async function bootstrap() {
     const scriptUrl = getAppsScriptUrl();
     const cachedSettings = Object.assign(
@@ -249,11 +364,16 @@
           quotes = await fetchPublicQuotes();
         }
 
+        if (Array.isArray(remote.customers)) {
+          mergeCustomersIntoLocalCache(remote.customers);
+        }
+
         return {
           mode: "google-sheets",
           products,
           settings,
           quotes,
+          customers: Array.isArray(remote.customers) ? remote.customers : [],
           message: `Đã đồng bộ Google Sheets (${products.length.toLocaleString("en-US")} sản phẩm)`
         };
       } catch (err) {
@@ -351,6 +471,10 @@
   }
 
   async function saveQuote(quoteObj) {
+    const custFromQuote = buildCustomerRecordFromQuote(quoteObj);
+    if (custFromQuote) {
+      mergeCustomersIntoLocalCache([custFromQuote]);
+    }
     const localQuotes = readStorage(cfg.STORAGE_KEYS.QUOTES_CACHE, []);
     const existingIdx = localQuotes.findIndex((q) => q.id === quoteObj.id);
     let createdNew = false;
@@ -497,6 +621,9 @@
     changeAdminPassword,
     saveQuote,
     deleteQuote,
-    saveSettings
+    saveSettings,
+    fetchCustomers,
+    saveCustomer,
+    mergeCustomersIntoLocalCache
   };
 })();

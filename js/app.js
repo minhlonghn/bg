@@ -306,6 +306,7 @@
       nguoiLienHe: "",
       diaChi: "",
       telKh: "",
+      customerLegal: null,
       tenNvkd: (rememberedRep && rememberedRep.ten) || s.ten_nvkd || "",
       telNvkd: (rememberedRep && rememberedRep.tel) || s.tel_nvkd || "",
       emailNvkd: (rememberedRep && rememberedRep.email) || s.email_nvkd || "",
@@ -651,6 +652,38 @@
     showToast(`Đã chuyển Header sang "${preset ? preset.label : target}" & cập nhật STK`);
   }
 
+  function syncCustomerContractInfoBadge() {
+    const btn = $("btnQuoteCustomerContractInfo");
+    const badge = $("badgeQuoteContractInfo");
+    if (!btn || !badge || !state.quote) return;
+
+    const legal = state.quote.customerLegal && typeof state.quote.customerLegal === "object"
+      ? state.quote.customerLegal
+      : null;
+    const saved =
+      window.ContractHandoverManager && typeof window.ContractHandoverManager.loadSavedCustomerProfile === "function"
+        ? window.ContractHandoverManager.loadSavedCustomerProfile(
+            (legal && legal.companyName) || state.quote.tenKhachHang
+          )
+        : null;
+    const info = legal || saved || {};
+    const hasLegal = Boolean(
+      String(info.mst || "").trim() ||
+      String(info.address || "").trim() ||
+      String(info.rep || "").trim() ||
+      String(info.bank || "").trim()
+    );
+
+    btn.classList.toggle("has-info", hasLegal);
+    if (hasLegal) {
+      badge.hidden = false;
+      badge.textContent = info.mst ? `MST: ${info.mst}` : "Đã có";
+    } else {
+      badge.hidden = true;
+      badge.textContent = "";
+    }
+  }
+
   function fillFormFromQuote() {
     const q = state.quote;
     if (!q.quoteType) q.quoteType = "standard";
@@ -682,6 +715,7 @@
     syncQuoteTypeUi();
     syncPresetHighlights();
     renderRepSelect();
+    syncCustomerContractInfoBadge();
     clearCustomerValidationErrors();
   }
 
@@ -1283,6 +1317,7 @@
       nguoiLienHe: String(q.nguoiLienHe || "").trim(),
       telKh: String(q.telKh || "").trim(),
       diaChi: String(q.diaChi || "").trim(),
+      customerLegal: q.customerLegal || null,
       tenNvkd: String(q.tenNvkd || "").trim(),
       telNvkd: String(q.telNvkd || "").trim(),
       emailNvkd: String(q.emailNvkd || "").trim(),
@@ -1903,9 +1938,63 @@
         if (["fPtttTitle", "fPtttLine1", "fPtttLine2", "fTkTen", "fTkSo"].includes(id)) {
           syncPresetHighlights();
         }
+        if (id === "fTenKhachHang") {
+          syncCustomerContractInfoBadge();
+        }
         renderTotalsAndPreview();
       });
     });
+
+    const btnQuoteContractInfo = $("btnQuoteCustomerContractInfo");
+    if (btnQuoteContractInfo) {
+      btnQuoteContractInfo.addEventListener("click", () => {
+        readFormIntoQuote();
+        if (
+          !window.ContractHandoverManager ||
+          typeof window.ContractHandoverManager.openCompanyIntakeForQuote !== "function"
+        ) {
+          showToast("Chưa tải xong module thông tin hợp đồng", "error");
+          return;
+        }
+        window.ContractHandoverManager.openCompanyIntakeForQuote(
+          state.quote,
+          (savedRec, pickedProfile) => {
+            if (!state.quote) return;
+            state.quote.customerLegal = {
+              id: savedRec.id || "",
+              companyName: savedRec.companyName || "",
+              mst: savedRec.mst || "",
+              phone: savedRec.phone || "",
+              address: savedRec.address || "",
+              rep: savedRec.rep || "",
+              position: savedRec.position || "Giám Đốc",
+              bank: savedRec.bank || ""
+            };
+            if (!String(state.quote.tenKhachHang || "").trim() && savedRec.companyName) {
+              state.quote.tenKhachHang = savedRec.companyName;
+              if ($("fTenKhachHang")) $("fTenKhachHang").value = savedRec.companyName;
+            }
+            if (pickedProfile) {
+              if (!String(state.quote.nguoiLienHe || "").trim() && pickedProfile.contactName) {
+                state.quote.nguoiLienHe = pickedProfile.contactName;
+                if ($("fNguoiLienHe")) $("fNguoiLienHe").value = pickedProfile.contactName;
+              }
+              if (!String(state.quote.telKh || "").trim() && pickedProfile.contactPhone) {
+                state.quote.telKh = pickedProfile.contactPhone;
+                if ($("fTelKh")) $("fTelKh").value = pickedProfile.contactPhone;
+              }
+              if (!String(state.quote.diaChi || "").trim() && pickedProfile.deliveryAddress) {
+                state.quote.diaChi = pickedProfile.deliveryAddress;
+                if ($("fDiaChi")) $("fDiaChi").value = pickedProfile.deliveryAddress;
+              }
+            }
+            saveDraftLocal();
+            syncCustomerContractInfoBadge();
+            renderTotalsAndPreview(true);
+          }
+        );
+      });
+    }
 
     const headerUnitSwitchEl = $("headerUnitSwitch");
     if (headerUnitSwitchEl) {

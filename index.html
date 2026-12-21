@@ -36,7 +36,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./css/desktop-tokens.css?v=20261218k">
-  <link rel="stylesheet" href="./css/styles.css?v=20261218k">
+  <link rel="stylesheet" href="./css/styles.css?v=20261221a">
 </head>
 <body>
   <header class="app-header">
@@ -225,6 +225,19 @@
 
             <!-- Essential 4-Field Customer Grid + Inline Payment Quick-Pills (Always immediately visible!) -->
             <div class="wb-customer-band">
+              <div class="wb-customer-header-bar">
+                <span class="wb-customer-section-title">Thông tin khách hàng</span>
+                <button type="button" id="btnQuoteCustomerContractInfo" class="btn btn-secondary btn-sm wb-contract-info-btn" title="Mở cửa sổ điền thông tin pháp lý công ty để làm hợp đồng (tự động lưu vào Google Sheet)">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                    <polyline points="14 2 14 8 20 8"></polyline>
+                    <line x1="16" y1="13" x2="8" y2="13"></line>
+                    <line x1="16" y1="17" x2="8" y2="17"></line>
+                  </svg>
+                  <span id="lblQuoteContractInfoBtn">Thông tin làm HĐ</span>
+                  <span id="badgeQuoteContractInfo" class="wb-contract-info-badge" hidden>Đã có</span>
+                </button>
+              </div>
               <div class="wb-customer-row-top">
                 <div class="field">
                   <label for="fTenKhachHang">Tên khách hàng / Công ty (Kính gửi) <span class="req-mark" aria-hidden="true">*</span></label>
@@ -1323,15 +1336,15 @@
   <script src="./js/config.js?v=20261217f"></script>
   <script src="./js/header-asset.js?v=20261216d"></script>
   <script src="./js/products-data.js"></script>
-  <script src="./js/gas-code.js?v=20261212a"></script>
-  <script src="./js/sheets-api.js?v=20261215c"></script>
+  <script src="./js/gas-code.js?v=20261221a"></script>
+  <script src="./js/sheets-api.js?v=20261221a"></script>
   <script src="./js/vendor/qrcode.min.js"></script>
   <script src="./js/vietqr.js?v=20261216e"></script>
   <script src="./js/quotation-template.js?v=20261217b"></script>
   <script src="./js/vendor/exceljs.min.js"></script>
   <script src="./js/excel-exporter.js?v=20261217a"></script>
-  <script src="./js/contract-handover.js?v=20261218h"></script>
-  <script src="./js/app.js?v=20261218k"></script>
+  <script src="./js/contract-handover.js?v=20261221a"></script>
+  <script src="./js/app.js?v=20261221a"></script>
   <script src="./js/quote-stock-checker.js?v=20261217a"></script>
 </body>
 </html>

@@ -201,6 +201,11 @@ function doGet(e) {
       return jsonResponse_({ ok: true, settings: readSettings_(ss) });
     }
 
+    if (action === "customers") {
+      ensureCustomerSheet_(ss);
+      return jsonResponse_({ ok: true, customers: readCustomers_(ss) });
+    }
+
     if (action === "image") {
       var msp = (e && e.parameter && e.parameter.msp) ? String(e.parameter.msp).trim() : "";
       if (!msp) return jsonResponse_({ ok: false, error: "Thiếu mã MSP" });
@@ -221,13 +226,15 @@ function doGet(e) {
       return jsonResponse_({ ok: false, error: "HTTP " + code });
     }
 
-    // Default: bootstrap (trả về products, settings và lịch sử công khai đã ẩn báo giá riêng của Admin)
+    // Default: bootstrap (trả về products, settings, danh sách khách hàng và lịch sử công khai đã ẩn báo giá riêng của Admin)
+    ensureCustomerSheet_(ss);
     return jsonResponse_({
       ok: true,
       spreadsheetName: ss.getName(),
       products: readProducts_(ss),
       settings: readSettings_(ss),
-      quotes: readPublicQuotes_(ss)
+      quotes: readPublicQuotes_(ss),
+      customers: readCustomers_(ss)
     });
   } catch (err) {
     return jsonResponse_({ ok: false, error: err && err.message ? err.message : String(err) });
@@ -259,6 +266,18 @@ function doPost(e) {
     if (action === "saveQuote") {
       var saveRes = saveQuote_(ss, body.quote || {});
       return jsonResponse_({ ok: true, id: saveRes.id, createdNew: saveRes.createdNew });
+    }
+
+    if (action === "saveCustomer") {
+      var custLock = LockService.getScriptLock();
+      custLock.waitLock(25000);
+      try {
+        ensureCustomerSheet_(ss);
+        var savedCust = upsertCustomer_(ss, body.customer || {});
+        return jsonResponse_({ ok: true, customer: savedCust, customers: readCustomers_(ss) });
+      } finally {
+        custLock.releaseLock();
+      }
     }
 
     if (action === "deleteQuote") {
@@ -577,6 +596,11 @@ function saveQuote_(ss, q) {
   ];
 
   sheet.appendRow(rowValues);
+  try {
+    upsertCustomerFromQuote_(ss, q);
+  } catch (custErr) {
+    // Không làm gián đoạn lưu báo giá nếu tab KhachHang gặp lỗi phụ
+  }
   return { id: id, createdNew: createdNew };
 }
 
@@ -621,6 +645,220 @@ function upsertProduct_(ss, p) {
   }
   sheet.appendRow(rowValues);
   return msp;
+}
+
+// =========================================================
+// QUẢN LÝ KHÁCH HÀNG (CHUNG GOOGLE SHEET BÁO GIÁ)
+// Tab riêng biệt: KhachHang
+// =========================================================
+
+var CUSTOMER_SHEET = "KhachHang";
+
+var CUSTOMER_HEADERS = [
+  "ID",
+  "Tên Công Ty (ĐKKD)",
+  "Tên Trên Báo Giá",
+  "Mã Số Thuế",
+  "Địa Chỉ ĐKKD",
+  "SĐT Công Ty",
+  "Người Đại Diện",
+  "Chức Vụ",
+  "STK & Ngân Hàng",
+  "Người Liên Hệ",
+  "SĐT Liên Hệ",
+  "Địa Chỉ Giao Hàng / BG",
+  "NVKD Phụ Trách",
+  "Số BG Gần Nhất",
+  "Cập Nhật Lúc"
+];
+
+function ensureCustomerSheet_(ss) {
+  var sheet = ensureInvSheet_(ss, CUSTOMER_SHEET, CUSTOMER_HEADERS);
+  var maxRows = Math.max(sheet.getMaxRows(), 2);
+  sheet.getRange(2, 1, maxRows - 1, 1).setNumberFormat("@");
+  sheet.getRange(2, 4, maxRows - 1, 1).setNumberFormat("@");
+  sheet.getRange(2, 6, maxRows - 1, 1).setNumberFormat("@");
+  sheet.getRange(2, 11, maxRows - 1, 1).setNumberFormat("@");
+  return sheet;
+}
+
+function normalizeCustomerKey_(str) {
+  return foldVi_(str).replace(/[^a-z0-9]/g, "");
+}
+
+function normalizeMstKey_(str) {
+  return String(str || "").replace(/[^0-9A-Za-z]/g, "").toUpperCase();
+}
+
+function readCustomers_(ss) {
+  var sheet = ensureCustomerSheet_(ss);
+  var lastRow = sheet.getLastRow();
+  if (lastRow < 2) return [];
+  var rows = sheet.getRange(2, 1, lastRow - 1, CUSTOMER_HEADERS.length).getDisplayValues();
+  var out = [];
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i];
+    var id = String(r[0] || "").trim();
+    var companyName = String(r[1] || "").trim();
+    var quoteName = String(r[2] || "").trim();
+    if (!id && !companyName && !quoteName) continue;
+    out.push({
+      id: id,
+      companyName: companyName,
+      quoteName: quoteName,
+      mst: String(r[3] || "").trim(),
+      address: String(r[4] || "").trim(),
+      phone: String(r[5] || "").trim(),
+      rep: String(r[6] || "").trim(),
+      position: String(r[7] || "").trim(),
+      bank: String(r[8] || "").trim(),
+      contactName: String(r[9] || "").trim(),
+      contactPhone: String(r[10] || "").trim(),
+      deliveryAddress: String(r[11] || "").trim(),
+      nvkd: String(r[12] || "").trim(),
+      lastQuoteNo: String(r[13] || "").trim(),
+      updatedAt: String(r[14] || "").trim()
+    });
+  }
+  out.sort(function (a, b) {
+    return String(b.updatedAt || "").localeCompare(String(a.updatedAt || ""));
+  });
+  return out;
+}
+
+function pickNonEmpty_(incoming, existing) {
+  var val = incoming != null ? String(incoming).trim() : "";
+  return val ? val : String(existing != null ? existing : "").trim();
+}
+
+function upsertCustomer_(ss, input) {
+  var sheet = ensureCustomerSheet_(ss);
+  var src = input && typeof input === "object" ? input : {};
+  var companyName = String(src.companyName || src.quoteName || "").trim();
+  var quoteName = String(src.quoteName || src.companyName || "").trim();
+  if (!companyName && !quoteName) return null;
+
+  var reqId = String(src.id || "").trim();
+  var mstKey = normalizeMstKey_(src.mst);
+  var cKey = normalizeCustomerKey_(companyName);
+  var qKey = normalizeCustomerKey_(quoteName);
+  var nowIso = new Date().toISOString();
+
+  var lastRow = sheet.getLastRow();
+  var matchRowIdx = -1;
+  var existing = null;
+
+  if (lastRow >= 2) {
+    var rows = sheet.getRange(2, 1, lastRow - 1, CUSTOMER_HEADERS.length).getDisplayValues();
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      var rId = String(r[0] || "").trim();
+      var rCompKey = normalizeCustomerKey_(r[1]);
+      var rQuoteKey = normalizeCustomerKey_(r[2]);
+      var rMstKey = normalizeMstKey_(r[3]);
+
+      var isMatch = false;
+      if (mstKey && rMstKey && mstKey === rMstKey) {
+        isMatch = true;
+      } else if (reqId && rId && reqId === rId) {
+        isMatch = true;
+      } else if (cKey && (cKey === rCompKey || cKey === rQuoteKey)) {
+        isMatch = true;
+      } else if (qKey && (qKey === rCompKey || qKey === rQuoteKey)) {
+        isMatch = true;
+      }
+
+      if (isMatch) {
+        matchRowIdx = i + 2;
+        existing = {
+          id: rId,
+          companyName: r[1],
+          quoteName: r[2],
+          mst: r[3],
+          address: r[4],
+          phone: r[5],
+          rep: r[6],
+          position: r[7],
+          bank: r[8],
+          contactName: r[9],
+          contactPhone: r[10],
+          deliveryAddress: r[11],
+          nvkd: r[12],
+          lastQuoteNo: r[13],
+          updatedAt: r[14]
+        };
+        break;
+      }
+    }
+  }
+
+  var merged = {
+    id: (existing && existing.id) || reqId || ("KH-" + Utilities.getUuid().slice(0, 8).toUpperCase()),
+    companyName: pickNonEmpty_(src.companyName, existing && existing.companyName) || quoteName,
+    quoteName: pickNonEmpty_(src.quoteName, existing && existing.quoteName) || companyName,
+    mst: pickNonEmpty_(src.mst, existing && existing.mst),
+    address: pickNonEmpty_(src.address, existing && existing.address),
+    phone: pickNonEmpty_(src.phone, existing && existing.phone),
+    rep: pickNonEmpty_(src.rep, existing && existing.rep),
+    position: pickNonEmpty_(src.position, existing && existing.position),
+    bank: pickNonEmpty_(src.bank, existing && existing.bank),
+    contactName: pickNonEmpty_(src.contactName, existing && existing.contactName),
+    contactPhone: pickNonEmpty_(src.contactPhone, existing && existing.contactPhone),
+    deliveryAddress: pickNonEmpty_(src.deliveryAddress, existing && existing.deliveryAddress),
+    nvkd: pickNonEmpty_(src.nvkd, existing && existing.nvkd),
+    lastQuoteNo: pickNonEmpty_(src.lastQuoteNo, existing && existing.lastQuoteNo),
+    updatedAt: nowIso
+  };
+
+  var rowValues = [
+    "'" + merged.id,
+    merged.companyName,
+    merged.quoteName,
+    merged.mst ? ("'" + merged.mst) : "",
+    merged.address,
+    merged.phone ? ("'" + merged.phone) : "",
+    merged.rep,
+    merged.position,
+    merged.bank,
+    merged.contactName,
+    merged.contactPhone ? ("'" + merged.contactPhone) : "",
+    merged.deliveryAddress,
+    merged.nvkd,
+    merged.lastQuoteNo ? ("'" + merged.lastQuoteNo) : "",
+    merged.updatedAt
+  ];
+
+  if (matchRowIdx >= 2) {
+    sheet.getRange(matchRowIdx, 1, 1, CUSTOMER_HEADERS.length).setValues([rowValues]);
+  } else {
+    sheet.appendRow(rowValues);
+  }
+  SpreadsheetApp.flush();
+  return merged;
+}
+
+function upsertCustomerFromQuote_(ss, q) {
+  if (!q || typeof q !== "object") return null;
+  var legal = q.customerLegal && typeof q.customerLegal === "object" ? q.customerLegal : {};
+  var quoteName = String(q.tenKhachHang || "").trim();
+  var companyName = String(legal.companyName || quoteName || "").trim();
+  if (!companyName && !quoteName) return null;
+  return upsertCustomer_(ss, {
+    id: legal.id || "",
+    companyName: companyName,
+    quoteName: quoteName || companyName,
+    mst: legal.mst || "",
+    address: legal.address || "",
+    phone: legal.phone || "",
+    rep: legal.rep || "",
+    position: legal.position || "",
+    bank: legal.bank || "",
+    contactName: String(q.nguoiLienHe || "").trim(),
+    contactPhone: String(q.telKh || "").trim(),
+    deliveryAddress: String(q.diaChi || "").trim(),
+    nvkd: String(q.tenNvkd || "").trim(),
+    lastQuoteNo: String(q.soBg || "").trim()
+  });
 }
 
 // =========================================================

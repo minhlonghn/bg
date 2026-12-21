@@ -2026,6 +2026,12 @@ ${bodyInner}
   // =========================================================================
 
   const modalState = {
+    intakeMode: "contract",
+    intakeQuote: null,
+    intakeOnSaved: null,
+    intakeSelectedProfile: null,
+    customerSyncTimer: null,
+
     contractQuote: null,
     contractQuoteId: "",
     contractData: null,
@@ -2053,11 +2059,74 @@ ${bodyInner}
 
   // ---------------- CONTRACT MODAL ----------------
 
+  function syncCustomerToSheet(record, immediate = false) {
+    if (!record || !window.SheetsAPI || typeof window.SheetsAPI.saveCustomer !== "function") {
+      return Promise.resolve({ synced: false });
+    }
+    if (immediate) {
+      clearTimeout(modalState.customerSyncTimer);
+      return window.SheetsAPI.saveCustomer(record);
+    }
+    clearTimeout(modalState.customerSyncTimer);
+    return new Promise((resolve) => {
+      modalState.customerSyncTimer = setTimeout(() => {
+        window.SheetsAPI.saveCustomer(record).then(resolve).catch(() => resolve({ synced: false }));
+      }, 1200);
+    });
+  }
+
+  function buildCustomerRecordFromLegalAndQuote(legalFields, quoteObj, extraId) {
+    const q = quoteObj || {};
+    const lf = legalFields || {};
+    const companyName = String(lf.companyName || q.tenKhachHang || "").trim();
+    const quoteName = String(q.tenKhachHang || companyName || "").trim();
+    return {
+      id: String(extraId || lf.id || "").trim(),
+      companyName,
+      quoteName,
+      mst: String(lf.mst || "").trim(),
+      address: String(lf.address || "").trim(),
+      phone: String(lf.phone || "").trim(),
+      rep: String(lf.rep || "").trim(),
+      position: String(lf.position || "Giám Đốc").trim() || "Giám Đốc",
+      bank: String(lf.bank || "").trim(),
+      contactName: String(q.nguoiLienHe || "").trim(),
+      contactPhone: String(q.telKh || "").trim(),
+      deliveryAddress: String(q.diaChi || "").trim(),
+      nvkd: String(q.tenNvkd || "").trim(),
+      lastQuoteNo: String(q.soBg || "").trim(),
+      updatedAt: new Date().toISOString()
+    };
+  }
+
+  function populateIntakeSavedSelect() {
+    const savedProfiles = listSavedCustomerProfiles();
+    const wrapSel = $("wrapIntakeSavedSelect");
+    const sel = $("fIntakeSavedSelect");
+    if (wrapSel && sel) {
+      if (savedProfiles.length > 0) {
+        wrapSel.style.display = "";
+        sel.innerHTML =
+          `<option value="">-- Chọn công ty đã lưu (${savedProfiles.length}) hoặc nhập mới bên dưới --</option>` +
+          savedProfiles
+            .map((p, idx) => {
+              const lbl = p.mst ? `${p.companyName} (MST: ${p.mst})` : p.companyName;
+              return `<option value="${idx}">${escapeHtml(lbl)}</option>`;
+            })
+            .join("");
+        sel.value = "";
+      } else {
+        wrapSel.style.display = "none";
+      }
+    }
+  }
+
   function createDefaultContractData(quote, quoteId) {
     const savedDraft = loadContractDraftForQuote(quoteId);
     const companyKey = (savedDraft && savedDraft.companyKey) || resolveInitialCompanyKey(quote);
     const profile = getCompanyProfile(companyKey);
-    const custMem = loadSavedCustomerProfile(quote.tenKhachHang) || {};
+    const quoteLegal = quote && quote.customerLegal && typeof quote.customerLegal === "object" ? quote.customerLegal : {};
+    const custMem = loadSavedCustomerProfile(quoteLegal.companyName || quote.tenKhachHang) || {};
     const signDate = (savedDraft && savedDraft.signDate) || isoToday();
     const isB2b = quote.quoteType === "b2b";
 
@@ -2089,13 +2158,13 @@ ${bodyInner}
       signDate,
       signLocation: (savedDraft && savedDraft.signLocation) || "Hà Nội",
 
-      buyerName: (savedDraft && savedDraft.buyerName) || custMem.companyName || quote.tenKhachHang || "",
-      buyerAddress: (savedDraft && savedDraft.buyerAddress) || custMem.address || "",
-      buyerPhone: (savedDraft && savedDraft.buyerPhone) || custMem.phone || "",
-      buyerMst: (savedDraft && savedDraft.buyerMst) || custMem.mst || "",
-      buyerBank: (savedDraft && savedDraft.buyerBank) || custMem.bank || "",
-      buyerRep: (savedDraft && savedDraft.buyerRep) || custMem.rep || "",
-      buyerPosition: (savedDraft && savedDraft.buyerPosition) || custMem.position || "Giám Đốc",
+      buyerName: (savedDraft && savedDraft.buyerName) || quoteLegal.companyName || custMem.companyName || quote.tenKhachHang || "",
+      buyerAddress: (savedDraft && savedDraft.buyerAddress) || quoteLegal.address || custMem.address || "",
+      buyerPhone: (savedDraft && savedDraft.buyerPhone) || quoteLegal.phone || custMem.phone || "",
+      buyerMst: (savedDraft && savedDraft.buyerMst) || quoteLegal.mst || custMem.mst || "",
+      buyerBank: (savedDraft && savedDraft.buyerBank) || quoteLegal.bank || custMem.bank || "",
+      buyerRep: (savedDraft && savedDraft.buyerRep) || quoteLegal.rep || custMem.rep || "",
+      buyerPosition: (savedDraft && savedDraft.buyerPosition) || quoteLegal.position || custMem.position || "Giám Đốc",
 
       sellerName: (savedDraft && savedDraft.sellerName) || profile.companyName,
       sellerAddress: (savedDraft && savedDraft.sellerAddress) || profile.address,
@@ -2286,6 +2355,10 @@ ${bodyInner}
     if (q && q.tenKhachHang && q.tenKhachHang !== d.buyerName) {
       saveCustomerProfile(q.tenKhachHang, profilePayload);
     }
+    const syncRecord = buildCustomerRecordFromLegalAndQuote(profilePayload, q, (q && q.customerLegal && q.customerLegal.id) || "");
+    if (syncRecord.companyName) {
+      syncCustomerToSheet(syncRecord, false);
+    }
   }
 
   function refreshContractPreview(immediate = false) {
@@ -2315,6 +2388,72 @@ ${bodyInner}
     return `${dp.dd}${dp.mm}${dp.yyyy}_HOP_DONG_${compShort}_${custSlug || "KH"}`;
   }
 
+  function openCompanyIntakeForQuote(quoteObj, onSaved) {
+    const q = quoteObj || {};
+    const intakeModal = $("companyIntakeModal");
+    if (!intakeModal) {
+      showToast("Không tìm thấy cửa sổ nhập thông tin khách hàng", "error");
+      return;
+    }
+
+    modalState.intakeMode = "quote";
+    modalState.intakeQuote = q;
+    modalState.intakeOnSaved = typeof onSaved === "function" ? onSaved : null;
+    modalState.intakeSelectedProfile = null;
+
+    const quoteLegal = q.customerLegal && typeof q.customerLegal === "object" ? q.customerLegal : {};
+    const savedMem = loadSavedCustomerProfile(quoteLegal.companyName || q.tenKhachHang) || {};
+    const init = {
+      companyName: quoteLegal.companyName || savedMem.companyName || q.tenKhachHang || "",
+      mst: quoteLegal.mst || savedMem.mst || "",
+      phone: quoteLegal.phone || savedMem.phone || "",
+      address: quoteLegal.address || savedMem.address || "",
+      rep: quoteLegal.rep || savedMem.rep || "",
+      position: quoteLegal.position || savedMem.position || "Giám Đốc",
+      bank: quoteLegal.bank || savedMem.bank || ""
+    };
+
+    if ($("companyIntakeTitle")) {
+      $("companyIntakeTitle").textContent = "Thông tin pháp lý làm Hợp đồng (Bên A)";
+    }
+    if ($("companyIntakeQuoteRef")) {
+      const refParts = [
+        q.soBg ? `BG ${q.soBg}` : "",
+        q.nguoiLienHe ? `Liên hệ: ${q.nguoiLienHe}` : "",
+        q.telKh ? `SĐT: ${q.telKh}` : ""
+      ].filter(Boolean);
+      $("companyIntakeQuoteRef").textContent = refParts.length
+        ? `${refParts.join(" • ")} — lưu tự động vào tab KhachHang trên Google Sheet.`
+        : "Nhập thông tin pháp nhân ký hợp đồng — tự động lưu vào tab KhachHang trên Google Sheet.";
+    }
+    if ($("btnConfirmCompanyIntake")) {
+      $("btnConfirmCompanyIntake").textContent = "Lưu thông tin khách hàng";
+    }
+
+    populateIntakeSavedSelect();
+
+    $("fIntakeCompanyName").value = init.companyName;
+    $("fIntakeMst").value = init.mst;
+    $("fIntakePhone").value = init.phone;
+    $("fIntakeAddress").value = init.address;
+    $("fIntakeRep").value = init.rep;
+    $("fIntakePos").value = init.position;
+    $("fIntakeBank").value = init.bank;
+
+    const copyAddrBtn = $("btnCopyQuoteAddrToIntake");
+    if (copyAddrBtn) {
+      copyAddrBtn.style.display = q.diaChi ? "inline-flex" : "none";
+    }
+
+    intakeModal.classList.add("open");
+    setTimeout(() => {
+      if (!$("fIntakeCompanyName").value.trim()) $("fIntakeCompanyName").focus();
+      else if (!$("fIntakeMst").value.trim()) $("fIntakeMst").focus();
+      else if (!$("fIntakeAddress").value.trim()) $("fIntakeAddress").focus();
+      else if (!$("fIntakeRep").value.trim()) $("fIntakeRep").focus();
+    }, 80);
+  }
+
   function openCompanyIntakePopup() {
     const d = modalState.contractData;
     const q = modalState.contractQuote;
@@ -2324,6 +2463,18 @@ ${bodyInner}
       refreshContractPreview(true);
       if ($("contractModal")) $("contractModal").classList.add("open");
       return;
+    }
+
+    modalState.intakeMode = "contract";
+    modalState.intakeQuote = q;
+    modalState.intakeOnSaved = null;
+    modalState.intakeSelectedProfile = null;
+
+    if ($("companyIntakeTitle")) {
+      $("companyIntakeTitle").textContent = "Thông tin pháp lý Công ty khách hàng (Bên A)";
+    }
+    if ($("btnConfirmCompanyIntake")) {
+      $("btnConfirmCompanyIntake").innerHTML = "Xác nhận &amp; Mở Hợp đồng &rarr;";
     }
 
     const refParts = [
@@ -2338,25 +2489,7 @@ ${bodyInner}
         : "Điền thông tin pháp nhân Công ty Bên A (MST, Địa chỉ ĐKKD, Người đại diện ký hợp đồng):";
     }
 
-    const savedProfiles = listSavedCustomerProfiles();
-    const wrapSel = $("wrapIntakeSavedSelect");
-    const sel = $("fIntakeSavedSelect");
-    if (wrapSel && sel) {
-      if (savedProfiles.length > 0) {
-        wrapSel.style.display = "";
-        sel.innerHTML =
-          `<option value="">-- Chọn công ty đã lưu (${savedProfiles.length}) hoặc nhập mới bên dưới --</option>` +
-          savedProfiles
-            .map((p, idx) => {
-              const lbl = p.mst ? `${p.companyName} (MST: ${p.mst})` : p.companyName;
-              return `<option value="${idx}">${escapeHtml(lbl)}</option>`;
-            })
-            .join("");
-        sel.value = "";
-      } else {
-        wrapSel.style.display = "none";
-      }
-    }
+    populateIntakeSavedSelect();
 
     $("fIntakeCompanyName").value = d.buyerName || "";
     $("fIntakeMst").value = d.buyerMst || "";
@@ -2857,6 +2990,7 @@ ${bodyInner}
         savedSel.addEventListener("change", () => {
           const profiles = listSavedCustomerProfiles();
           const chosen = profiles[Number(savedSel.value)];
+          modalState.intakeSelectedProfile = chosen || null;
           if (!chosen) return;
           $("fIntakeCompanyName").value = chosen.companyName || "";
           $("fIntakeMst").value = chosen.mst || "";
@@ -2871,7 +3005,7 @@ ${bodyInner}
       const copyAddrBtn = $("btnCopyQuoteAddrToIntake");
       if (copyAddrBtn) {
         copyAddrBtn.addEventListener("click", () => {
-          const q = modalState.contractQuote;
+          const q = modalState.intakeMode === "quote" ? modalState.intakeQuote : modalState.contractQuote;
           if (q && q.diaChi) {
             $("fIntakeAddress").value = q.diaChi;
             $("fIntakeAddress").focus();
@@ -2888,29 +3022,85 @@ ${bodyInner}
         });
       }
 
-      $("companyIntakeForm").addEventListener("submit", (e) => {
+      $("companyIntakeForm").addEventListener("submit", async (e) => {
         e.preventDefault();
-        const d = modalState.contractData;
-        if (!d) return;
         const nextName = $("fIntakeCompanyName").value.trim();
         if (!nextName) {
           showToast("Vui lòng nhập Tên công ty / pháp nhân Bên A", "error");
           $("fIntakeCompanyName").focus();
           return;
         }
-        d.buyerName = nextName;
-        d.buyerMst = $("fIntakeMst").value.trim();
-        d.buyerPhone = $("fIntakePhone").value.trim();
-        d.buyerAddress = $("fIntakeAddress").value.trim();
-        d.buyerRep = $("fIntakeRep").value.trim();
-        d.buyerPosition = $("fIntakePos").value.trim() || "Giám Đốc";
-        d.buyerBank = $("fIntakeBank").value.trim();
+
+        const legalFields = {
+          companyName: nextName,
+          mst: $("fIntakeMst").value.trim(),
+          phone: $("fIntakePhone").value.trim(),
+          address: $("fIntakeAddress").value.trim(),
+          rep: $("fIntakeRep").value.trim(),
+          position: $("fIntakePos").value.trim() || "Giám Đốc",
+          bank: $("fIntakeBank").value.trim()
+        };
+
+        if (modalState.intakeMode === "quote") {
+          const q = modalState.intakeQuote || {};
+          const picked = modalState.intakeSelectedProfile;
+          const prevId = (picked && picked.id) || (q.customerLegal && q.customerLegal.id) || "";
+          const customerRecord = buildCustomerRecordFromLegalAndQuote(legalFields, q, prevId);
+          saveCustomerProfile(customerRecord.companyName, customerRecord);
+          if (q.tenKhachHang && q.tenKhachHang !== customerRecord.companyName) {
+            saveCustomerProfile(q.tenKhachHang, customerRecord);
+          }
+
+          const submitBtn = $("btnConfirmCompanyIntake");
+          const prevText = submitBtn ? submitBtn.textContent : "";
+          if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.textContent = "Đang lưu...";
+          }
+          let syncRes = { synced: false };
+          try {
+            syncRes = await syncCustomerToSheet(customerRecord, true);
+          } finally {
+            if (submitBtn) {
+              submitBtn.disabled = false;
+              submitBtn.textContent = prevText || "Lưu thông tin khách hàng";
+            }
+          }
+
+          const finalRec = (syncRes && syncRes.customer) || customerRecord;
+          if (modalState.intakeOnSaved) {
+            modalState.intakeOnSaved(finalRec, picked);
+          }
+          intakeModal.classList.remove("open");
+          if (syncRes && syncRes.synced) {
+            showToast("Đã lưu thông tin khách hàng vào Google Sheet (tab KhachHang)", "success");
+          } else {
+            showToast("Đã lưu trên máy (chưa đồng bộ tab KhachHang — hãy cập nhật phiên bản Apps Script)", "success");
+          }
+          return;
+        }
+
+        const d = modalState.contractData;
+        if (!d) return;
+        d.buyerName = legalFields.companyName;
+        d.buyerMst = legalFields.mst;
+        d.buyerPhone = legalFields.phone;
+        d.buyerAddress = legalFields.address;
+        d.buyerRep = legalFields.rep;
+        d.buyerPosition = legalFields.position;
+        d.buyerBank = legalFields.bank;
 
         if (!modalState.contractNoManuallyEdited) {
           d.contractNo = generateContractNo(d.companyKey, d.signDate, d.buyerName);
         }
 
         persistContractDraftAndCustomer();
+        const contractCustRec = buildCustomerRecordFromLegalAndQuote(
+          legalFields,
+          modalState.contractQuote,
+          (modalState.contractQuote && modalState.contractQuote.customerLegal && modalState.contractQuote.customerLegal.id) || ""
+        );
+        syncCustomerToSheet(contractCustRec, true);
         intakeModal.classList.remove("open");
         fillContractModalForm();
         refreshContractPreview(true);
@@ -3284,6 +3474,7 @@ ${bodyInner}
   document.addEventListener("DOMContentLoaded", bindContractAndHandoverEvents);
 
   window.ContractHandoverManager = {
+    openCompanyIntakeForQuote,
     openContractModal,
     openHandoverModal,
     getQuoteHandoverSummary,
