@@ -1103,6 +1103,10 @@ textarea {
   align-items: center;
 }
 
+.m-nav-inner.is-public-nav {
+  grid-template-columns: repeat(3, 1fr);
+}
+
 .m-tab-btn {
   height: 52px;
   border: 0;

@@ -979,11 +979,15 @@
     saveDraftLocal();
 
     const updateFrames = () => {
+      if (!state.isAdmin) return;
+      const sideOn = Boolean($("chkSidePreview") && $("chkSidePreview").checked);
+      const fullOn = Boolean($("tab-preview") && $("tab-preview").classList.contains("active"));
+      if (!sideOn && !fullOn) return;
       const html = tpl.buildQuotationHTML(state.quote, state.settings);
-      if ($("chkSidePreview").checked) {
+      if (sideOn && $("sidePreviewFrame")) {
         $("sidePreviewFrame").srcdoc = html;
       }
-      if ($("tab-preview").classList.contains("active")) {
+      if (fullOn && $("fullPreviewFrame")) {
         $("fullPreviewFrame").srcdoc = html;
       }
     };
@@ -1613,7 +1617,12 @@
         setTimeout(restoreTitle, 2000);
       } catch {
         restoreTitle();
-        showToast("Hãy chuyển sang tab 'Xem trước mẫu A4' và nhấn Ctrl+P", "error");
+        showToast(
+          state.isAdmin
+            ? "Hãy chuyển sang tab 'Xem trước A4' và nhấn Ctrl+P"
+            : "Trình duyệt đang chặn hộp thoại in PDF, vui lòng thử lại",
+          "error"
+        );
       }
     };
 
@@ -1673,6 +1682,42 @@
     const changePwdBtn = $("btnOpenChangePwd");
     const logoutBtn = $("btnAdminLogout");
     const historySubtitle = $("historySubtitle");
+    const tabBtnPreview = $("tabBtnPreview");
+    const wrapSidePreview = $("wrapSidePreview");
+
+    if (tabBtnPreview) {
+      tabBtnPreview.style.display = state.isAdmin ? "" : "none";
+    }
+    if (wrapSidePreview) {
+      wrapSidePreview.style.display = state.isAdmin ? "" : "none";
+    }
+    if (!state.isAdmin) {
+      if ($("chkSidePreview") && $("chkSidePreview").checked) {
+        $("chkSidePreview").checked = false;
+      }
+      if ($("editorSplitLayout")) {
+        $("editorSplitLayout").classList.remove("with-side-preview");
+      }
+      if ($("sidePreviewCard")) {
+        $("sidePreviewCard").style.display = "none";
+      }
+      if ($("sidePreviewFrame")) {
+        $("sidePreviewFrame").srcdoc = "";
+      }
+      if ($("fullPreviewFrame")) {
+        $("fullPreviewFrame").srcdoc = "";
+      }
+      if ($("tab-preview") && $("tab-preview").classList.contains("active")) {
+        document.querySelectorAll(".tab-btn[data-tab]").forEach((b) => {
+          const isEd = b.dataset.tab === "editor";
+          b.classList.toggle("active", isEd);
+          b.setAttribute("aria-selected", isEd ? "true" : "false");
+        });
+        document.querySelectorAll(".tab-panel").forEach((p) => {
+          p.classList.toggle("active", p.id === "tab-editor");
+        });
+      }
+    }
 
     if (topControls) {
       topControls.style.display = state.isAdmin ? "flex" : "none";
@@ -1935,6 +1980,10 @@
       btn.addEventListener("click", () => {
         const tab = btn.dataset.tab;
         if (!tab || !$(`tab-${tab}`)) return;
+        if (tab === "preview" && !state.isAdmin) {
+          showToast("Chức năng Xem trước báo giá chỉ dành cho Admin", "error");
+          return;
+        }
         document.querySelectorAll(".tab-btn[data-tab]").forEach((b) => {
           b.classList.remove("active");
           b.setAttribute("aria-selected", "false");
@@ -1952,8 +2001,15 @@
       });
     });
 
-    // Side preview toggle
+    // Side preview toggle (Admin only)
     $("chkSidePreview").addEventListener("change", (e) => {
+      if (!state.isAdmin) {
+        e.target.checked = false;
+        $("editorSplitLayout").classList.remove("with-side-preview");
+        $("sidePreviewCard").style.display = "none";
+        showToast("Chức năng Xem trước báo giá chỉ dành cho Admin", "error");
+        return;
+      }
       const on = e.target.checked;
       $("editorSplitLayout").classList.toggle("with-side-preview", on);
       $("sidePreviewCard").style.display = on ? "block" : "none";
@@ -2775,7 +2831,9 @@
         state.quotes = res.quotes || [];
         pwdInput.value = "";
         $("adminLoginModal").classList.remove("open");
+        syncAdminUi();
         renderHistoryTable();
+        renderTotalsAndPreview(true);
         showToast(`Đã mở quyền Admin (${state.quotes.length} báo giá đã lưu)`, "success");
       } catch (err) {
         state.isAdmin = false;

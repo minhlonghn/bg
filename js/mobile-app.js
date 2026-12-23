@@ -307,6 +307,34 @@
     if (countTxt) {
       countTxt.textContent = String((state.quotes || []).length);
     }
+    const navBtnPreview = $("navBtnPreview");
+    if (navBtnPreview) {
+      navBtnPreview.style.display = state.isAdmin ? "" : "none";
+    }
+    const navInner = $("mobileBottomNavInner");
+    if (navInner) {
+      navInner.classList.toggle("is-public-nav", !state.isAdmin);
+    }
+    const ctaLabel = $("btnGoPreviewCtaLabel");
+    if (ctaLabel) {
+      ctaLabel.textContent = state.isAdmin ? "Xem & Xuất Báo Giá" : "Xuất Báo Giá PDF";
+    }
+    const a4Bar = $("mobileA4SectionBar");
+    const a4Viewport = $("mobileA4Viewport");
+    if (a4Bar) a4Bar.style.display = state.isAdmin ? "" : "none";
+    if (a4Viewport) a4Viewport.style.display = state.isAdmin ? "" : "none";
+    if (!state.isAdmin) {
+      if ($("mobileA4Frame")) $("mobileA4Frame").srcdoc = "";
+      if (state.activeTab === "preview") {
+        state.activeTab = "quote";
+        document.querySelectorAll(".m-view").forEach((v) => {
+          v.classList.toggle("active", v.id === "view-quote");
+        });
+        document.querySelectorAll(".m-tab-btn").forEach((b) => {
+          b.classList.toggle("active", b.getAttribute("data-nav") === "quote");
+        });
+      }
+    }
   }
 
   function updateHistoryBadges(sourceNote) {
@@ -755,7 +783,7 @@
      RENDER PREVIEW A4 & VIETQR VIEW
      ------------------------------------------------------------------------ */
   function renderPreviewView() {
-    if (!state.quote) return;
+    if (!state.quote || !state.isAdmin) return;
     const html = tpl.buildQuotationHTML(state.quote, state.settings);
     const frame = $("mobileA4Frame");
     if (frame) {
@@ -863,6 +891,10 @@
   }
 
   function switchTab(tabName) {
+    if (tabName === "preview" && !state.isAdmin) {
+      showToast("Chức năng Xem trước báo giá chỉ dành cho Admin");
+      return;
+    }
     state.activeTab = tabName;
     document.querySelectorAll(".m-view").forEach((v) => {
       v.classList.toggle("active", v.id === `view-${tabName}`);
@@ -1627,7 +1659,95 @@
     $("mHistorySearch").addEventListener("input", () => renderHistoryView());
     $("btnRefreshHistory").addEventListener("click", () => syncHistoryQuotes(true));
 
-    $("btnGoPreviewCta").addEventListener("click", () => switchTab("preview"));
+    const validateMobileCustomerForPdf = () => {
+      const q = state.quote || {};
+      if (!Array.isArray(q.items) || !q.items.length) {
+        showToast("Vui lòng thêm ít nhất 1 sản phẩm vào báo giá");
+        return false;
+      }
+      if (!String(q.tenKhachHang || "").trim()) {
+        showToast("Vui lòng nhập tên khách hàng / công ty");
+        if ($("mTenKh")) $("mTenKh").focus();
+        return false;
+      }
+      if (!String(q.nguoiLienHe || "").trim()) {
+        showToast("Vui lòng nhập tên người liên hệ");
+        if ($("mNguoiLh")) $("mNguoiLh").focus();
+        return false;
+      }
+      const cleanTel = String(q.telKh || "").trim().replace(/[\s.\-]+/g, "");
+      if (!/^\d{10,11}$/.test(cleanTel)) {
+        showToast("Vui lòng nhập SĐT khách hàng hợp lệ (10–11 số)");
+        if ($("mTelKh")) $("mTelKh").focus();
+        return false;
+      }
+      q.telKh = cleanTel;
+      if ($("mTelKh")) $("mTelKh").value = cleanTel;
+      if (!String(q.diaChi || "").trim()) {
+        showToast("Vui lòng nhập địa chỉ khách hàng");
+        if ($("mDiaChi")) $("mDiaChi").focus();
+        return false;
+      }
+      return true;
+    };
+
+    const printQuotePdfDirectMobile = () => {
+      if (!validateMobileCustomerForPdf()) return;
+      autoSaveBeforeExport();
+      const html = tpl.buildQuotationHTML(state.quote, state.settings);
+      let printFrame = document.getElementById("mobileHiddenPrintFrame");
+      if (!printFrame) {
+        printFrame = document.createElement("iframe");
+        printFrame.id = "mobileHiddenPrintFrame";
+        printFrame.title = "In báo giá PDF";
+        printFrame.style.cssText =
+          "position:fixed;right:0;bottom:0;width:210mm;height:297mm;opacity:0;pointer-events:none;border:0;z-index:-1;";
+        document.body.appendChild(printFrame);
+      }
+      let printed = false;
+      const doPrint = () => {
+        if (printed) return;
+        printed = true;
+        try {
+          printFrame.contentWindow.focus();
+          printFrame.contentWindow.print();
+        } catch {
+          showToast("Không mở được hộp thoại in PDF trên trình duyệt này");
+        }
+      };
+      printFrame.onload = () => {
+        try {
+          const doc = printFrame.contentDocument;
+          const imgs = doc ? Array.from(doc.images || []) : [];
+          const pending = imgs.filter((img) => !img.complete);
+          if (!pending.length) {
+            setTimeout(doPrint, 100);
+            return;
+          }
+          let done = 0;
+          const onImg = () => {
+            done++;
+            if (done >= pending.length) setTimeout(doPrint, 100);
+          };
+          pending.forEach((img) => {
+            img.addEventListener("load", onImg, { once: true });
+            img.addEventListener("error", onImg, { once: true });
+          });
+          setTimeout(doPrint, 2200);
+        } catch {
+          doPrint();
+        }
+      };
+      printFrame.srcdoc = html;
+    };
+
+    $("btnGoPreviewCta").addEventListener("click", () => {
+      if (state.isAdmin) {
+        switchTab("preview");
+      } else {
+        printQuotePdfDirectMobile();
+      }
+    });
 
     const handleSaveCloud = async () => {
       if (!state.quote.items.length) {
@@ -1649,6 +1769,10 @@
     $("btnSaveSheetsMobile").addEventListener("click", handleSaveCloud);
 
     const openPrintableA4 = async (autoPrint) => {
+      if (!state.isAdmin) {
+        printQuotePdfDirectMobile();
+        return;
+      }
       autoSaveBeforeExport();
       const html = tpl.buildQuotationHTML(state.quote, state.settings);
       const win = window.open("", "_blank");

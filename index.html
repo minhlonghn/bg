@@ -56,12 +56,12 @@
 
       <nav class="segmented-control" role="tablist" aria-label="Chế độ làm việc">
         <button type="button" id="tabBtnEditor" class="tab-btn active" data-tab="editor" role="tab" aria-selected="true" aria-controls="tab-editor">Soạn báo giá</button>
-        <button type="button" id="tabBtnPreview" class="tab-btn" data-tab="preview" role="tab" aria-selected="false" aria-controls="tab-preview">Xem trước A4</button>
+        <button type="button" id="tabBtnPreview" class="tab-btn" data-tab="preview" role="tab" aria-selected="false" aria-controls="tab-preview" style="display:none;">Xem trước A4</button>
         <button type="button" id="tabBtnHistory" class="tab-btn" data-tab="history" role="tab" aria-selected="false" aria-controls="tab-history">Lịch sử <span id="historyTabBadge" class="tab-badge"></span></button>
       </nav>
 
       <div class="toolbar-trailing">
-        <label class="switch-control" for="chkSidePreview" title="Bật/tắt khung xem trước A4 song song bên phải">
+        <label id="wrapSidePreview" class="switch-control" for="chkSidePreview" style="display:none;" title="Bật/tắt khung xem trước A4 song song bên phải (Chỉ Admin)">
           <input type="checkbox" id="chkSidePreview">
           <span class="switch-track" aria-hidden="true"></span>
           <span class="switch-label">Xem song song</span>
@@ -1352,7 +1352,7 @@
   <script src="./js/vendor/exceljs.min.js"></script>
   <script src="./js/excel-exporter.js?v=20261223b"></script>
   <script src="./js/contract-handover.js?v=20261221a"></script>
-  <script src="./js/app.js?v=20261223b"></script>
+  <script src="./js/app.js?v=20261223c"></script>
   <script src="./js/quote-stock-checker.js?v=20261217a"></script>
 </body>
 </html>

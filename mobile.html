@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./css/mobile-tokens.css?v=20261218e">
-  <link rel="stylesheet" href="./css/mobile.css?v=20261223a">
+  <link rel="stylesheet" href="./css/mobile.css?v=20261223c">
 </head>
 <body>
   <div id="mobileAppRoot" class="mobile-shell">
@@ -165,7 +165,7 @@
         <!-- Primary Action CTA -->
         <div class="cta-bar-wrap">
           <button type="button" id="btnGoPreviewCta" class="primary-pill-cta">
-            <span>Xem &amp; Xuất Báo Giá</span>
+            <span id="btnGoPreviewCtaLabel">Xuất Báo Giá PDF</span>
           </button>
           <button type="button" id="btnQuickSaveCloud" class="secondary-pill-cta" aria-label="Lưu lên Google Sheets">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -248,11 +248,11 @@
 
         <div id="vietQrCard" class="vietqr-panel"></div>
 
-        <div class="m-section-bar" style="margin-top:18px;">
+        <div id="mobileA4SectionBar" class="m-section-bar" style="margin-top:18px;">
           <h2 class="m-section-title">Bản in A4 chuẩn</h2>
           <button type="button" id="btnOpenFullA4Tab" class="m-section-action">Mở toàn màn hình</button>
         </div>
-        <div class="a4-mobile-viewport">
+        <div id="mobileA4Viewport" class="a4-mobile-viewport">
           <div class="a4-scale-box">
             <iframe id="mobileA4Frame" class="a4-iframe" title="Xem trước báo giá A4"></iframe>
           </div>
@@ -295,7 +295,7 @@
 
     <!-- BOTTOM TAB BAR -->
     <nav class="m-bottom-nav" aria-label="Điều hướng chính">
-      <div class="m-nav-inner">
+      <div id="mobileBottomNavInner" class="m-nav-inner is-public-nav">
         <button type="button" class="m-tab-btn active" data-nav="quote" aria-label="Soạn báo giá">
           <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
@@ -317,7 +317,7 @@
           <span class="m-tab-label">Tra mã</span>
         </button>
 
-        <button type="button" class="m-tab-btn" data-nav="preview" aria-label="Xem A4 và Xuất file">
+        <button type="button" id="navBtnPreview" class="m-tab-btn" data-nav="preview" aria-label="Xem A4 và Xuất file" style="display:none;">
           <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
             <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"></path>
             <circle cx="12" cy="12" r="3"></circle>
@@ -662,6 +662,6 @@
   <script src="./js/vendor/exceljs.min.js"></script>
   <script src="./js/excel-exporter.js?v=20261223b"></script>
   <script src="./js/contract-handover.js?v=20261218h"></script>
-  <script src="./js/mobile-app.js?v=20261223b"></script>
+  <script src="./js/mobile-app.js?v=20261223c"></script>
 </body>
 </html>
