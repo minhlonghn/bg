@@ -214,6 +214,7 @@
       soBg: nextSoBgForToday(today),
       ngayBg: today,
       hieuLucDen: addDaysIso(today, Number(s.hieu_luc_ngay) || 30),
+      hideVat: false,
       hideDiscount: false,
       hideRetailPrice: false,
       tenKhachHang: "",
@@ -397,10 +398,10 @@
     const cumulative = [0];
     let running = 0;
     for (const r of rows) {
-      running += Number(r.thanhTien) || 0;
+      running += Number(totals.hideVat ? r.thanhTienDisplay : r.thanhTien) || 0;
       cumulative.push(running);
     }
-    if ((totals.vatAmount || 0) > 0) {
+    if (!totals.hideVat && (totals.vatAmount || 0) > 0) {
       cumulative.push(totals.grandTotal);
     }
 
@@ -466,7 +467,7 @@
         <circle cx="${last.x}" cy="${last.y}" r="8.5" fill="#A88A4E" fill-opacity="0.20"/>
         <circle cx="${last.x}" cy="${last.y}" r="4.5" fill="#A88A4E" stroke="#F5F5F7" stroke-width="2"/>
         ${tickLabels.join("")}
-        <text x="${last.x}" y="140" text-anchor="end" fill="#66656B" font-size="10">+VAT</text>
+        ${totals.hideVat ? "" : `<text x="${last.x}" y="140" text-anchor="end" fill="#66656B" font-size="10">+VAT</text>`}
       </svg>`;
   }
 
@@ -497,14 +498,24 @@
     const totalDiscountSaved = Math.max(0, retailGross - totals.itemsSubtotal);
     const avgDiscountPct = retailGross > 0 ? ((totalDiscountSaved / retailGross) * 100).toFixed(1) : "0.0";
 
+    const hideVat = Boolean(q.hideVat);
     $("ctSoBgLabel").textContent = `Tổng thanh toán · ${q.soBg}`;
     $("ctGrandTotal").textContent = tpl.fmtMoney(totals.grandTotal);
-    $("ctTypeCapsuleText").textContent = `${q.quoteType === "b2b" ? "B2B" : "Thường"} · CK ${q.chietKhauMacDinh}% · VAT ${q.vatPercent}%`;
+    $("ctTypeCapsuleText").textContent = hideVat
+      ? `${q.quoteType === "b2b" ? "B2B" : "Thường"} · CK ${q.chietKhauMacDinh}% · Gộp VAT ${q.vatPercent}%`
+      : `${q.quoteType === "b2b" ? "B2B" : "Thường"} · CK ${q.chietKhauMacDinh}% · VAT ${q.vatPercent}%`;
+    if ($("btnCtHideVat")) {
+      $("btnCtHideVat").classList.toggle("is-active", hideVat);
+      $("btnCtHideVat").setAttribute("aria-pressed", hideVat ? "true" : "false");
+    }
     $("ctSavingsVal").textContent = `−${tpl.fmtMoney(totalDiscountSaved)} ₫`;
     $("ctSavingsPct").textContent = `−${avgDiscountPct}%`;
 
     $("ctTotalQty").textContent = tpl.fmtInt(totals.totalQty);
     $("ctSubtotalShort").textContent = totals.subtotal > 0 ? (totals.subtotal / 1000000).toFixed(2) : "0";
+    if ($("ctVatTileLbl")) {
+      $("ctVatTileLbl").textContent = hideVat ? `VAT gộp (${totals.vatRate}%)` : "Thuế VAT";
+    }
     $("ctVatShort").textContent = totals.vatAmount > 0 ? (totals.vatAmount / 1000000).toFixed(2) : "0";
 
     const subRatio = totals.grandTotal > 0 ? Math.round((totals.subtotal / totals.grandTotal) * 100) : 0;
@@ -533,22 +544,26 @@
           const isExt = Boolean(rawItem.isExternal);
           const imgUrl = getItemThumbSrc(rawItem);
           const ckLabel = r.ck > 0 ? `−${r.ck}%` : "0% CK";
-          const unitPrice = r.giaBan || Math.round((Number(r.thanhTien) || 0) / Math.max(1, Number(r.sl) || 1));
+          const dispLineTotal = hideVat ? r.thanhTienDisplay : r.thanhTien;
+          const unitPrice = hideVat
+            ? (r.effectiveUnitDisplay || Math.round((Number(dispLineTotal) || 0) / Math.max(1, Number(r.sl) || 1)))
+            : (r.giaBan || Math.round((Number(r.thanhTien) || 0) / Math.max(1, Number(r.sl) || 1)));
           const extTag = isExt ? `<span class="ext-pill-tag">Ngoài ML</span>` : "";
           const codePart = r.msp ? escapeHtml(r.msp) + " · " : "";
+          const vatTag = hideVat ? " (gộp VAT)" : "";
           return `
             <div class="item-row">
               <div class="item-row-top" data-edit-idx="${idx}" style="cursor:pointer;">
                 <img class="prod-thumb" src="${escapeHtml(imgUrl)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${FALLBACK_SVG_LIGHT}';">
                 <div class="row-main">
                   <div class="row-name">${escapeHtml(r.displayName || r.ten || "Sản phẩm ngoài ML")}${extTag}</div>
-                  <div class="row-sub tabular">${codePart}ĐG ${tpl.fmtMoney(unitPrice)} ₫</div>
+                  <div class="row-sub tabular">${codePart}ĐG ${tpl.fmtMoney(unitPrice)} ₫${vatTag}</div>
                 </div>
                 <span class="item-rank tabular">#${idx + 1}</span>
               </div>
               <div class="item-row-controls">
                 <div class="price-breakdown tabular">
-                  <span class="line-total-num">${tpl.fmtMoney(r.thanhTien)} ₫</span>
+                  <span class="line-total-num">${tpl.fmtMoney(dispLineTotal)} ₫</span>
                   <button type="button" class="discount-chip-btn tabular" data-edit-idx="${idx}" title="Chỉnh chi tiết dòng hàng">${ckLabel}</button>
                 </div>
                 <div class="qty-stepper tabular">
@@ -574,6 +589,9 @@
     $("mSoBg").value = q.soBg || "";
     $("mDefaultCk").value = q.chietKhauMacDinh != null ? q.chietKhauMacDinh : 10;
     $("mVatPct").value = q.vatPercent != null ? q.vatPercent : 8;
+    if ($("mHideVat")) $("mHideVat").checked = Boolean(q.hideVat);
+    if ($("mHideRetailPrice")) $("mHideRetailPrice").checked = Boolean(q.hideRetailPrice);
+    if ($("mHideDiscount")) $("mHideDiscount").checked = Boolean(q.hideDiscount);
     $("mShipFee").value = q.phiVanChuyen || 0;
 
     renderPaymentChips();
@@ -1520,6 +1538,45 @@
       renderQuoteView();
     });
 
+    const applyMobileHideVat = (checked) => {
+      state.quote.hideVat = Boolean(checked);
+      const curNote = String(state.quote.ghiChu || "").trim();
+      if (state.quote.hideVat && /^Giá trên đã bao gồm VAT\s*\(\d+(?:[.,]\d+)?%\)\.?$/i.test(curNote)) {
+        state.quote.ghiChu = "";
+      } else if (!state.quote.hideVat && !curNote && state.quote.quoteType !== "b2b") {
+        state.quote.ghiChu = `Giá trên đã bao gồm VAT (${state.quote.vatPercent || 8}%).`;
+      }
+      persistDraft();
+      renderQuoteView();
+      if (state.activeTab === "preview") renderPreviewView();
+      showToast(
+        state.quote.hideVat
+          ? `Đã bật: Ẩn VAT & tự cộng VAT (${state.quote.vatPercent}%) vào giá`
+          : "Đã tắt ẩn VAT (hiển thị tách dòng VAT)"
+      );
+    };
+
+    if ($("btnCtHideVat")) {
+      $("btnCtHideVat").addEventListener("click", () => applyMobileHideVat(!state.quote.hideVat));
+    }
+    if ($("mHideVat")) {
+      $("mHideVat").addEventListener("change", (e) => applyMobileHideVat(e.target.checked));
+    }
+    if ($("mHideRetailPrice")) {
+      $("mHideRetailPrice").addEventListener("change", (e) => {
+        state.quote.hideRetailPrice = Boolean(e.target.checked);
+        persistDraft();
+        if (state.activeTab === "preview") renderPreviewView();
+      });
+    }
+    if ($("mHideDiscount")) {
+      $("mHideDiscount").addEventListener("change", (e) => {
+        state.quote.hideDiscount = Boolean(e.target.checked);
+        persistDraft();
+        if (state.activeTab === "preview") renderPreviewView();
+      });
+    }
+
     $("mShipFee").addEventListener("input", (e) => {
       state.quote.phiVanChuyen = Math.max(0, Number(e.target.value) || 0);
       persistDraft();
@@ -1601,15 +1658,26 @@
       autoSaveBeforeExport();
       const q = state.quote;
       const totals = tpl.computeTotals(q.items, q.vatPercent, q);
+      const hideVat = Boolean(totals.hideVat);
+      const itemLines = totals.rows.map((r, i) => {
+        const uPrice = hideVat ? r.effectiveUnitDisplay : r.giaBan;
+        const lTotal = hideVat ? r.thanhTienDisplay : r.thanhTien;
+        return `${i + 1}. ${r.displayName || r.ten}${r.msp ? " (" + r.msp + ")" : ""}: ${r.sl} ${r.dvt} × ${tpl.fmtMoney(uPrice)} = ${tpl.fmtMoney(lTotal)} ₫`;
+      });
+      const summaryLines = hideVat
+        ? [`TỔNG THANH TOÁN: ${tpl.fmtMoney(totals.grandTotal)} ₫`]
+        : [
+            `Trước VAT: ${tpl.fmtMoney(totals.subtotal)} ₫`,
+            `VAT (${totals.vatRate}%): ${tpl.fmtMoney(totals.vatAmount)} ₫`,
+            `TỔNG THANH TOÁN: ${tpl.fmtMoney(totals.grandTotal)} ₫`
+          ];
       const lines = [
         `BÁO GIÁ ${getUnitLabel(q.headerUnit).toUpperCase()} (${q.soBg})`,
         q.tenKhachHang ? `Kính gửi: ${q.tenKhachHang}` : "",
         "------------------------",
-        ...totals.rows.map((r, i) => `${i + 1}. ${r.displayName || r.ten}${r.msp ? " (" + r.msp + ")" : ""}: ${r.sl} ${r.dvt} × ${tpl.fmtMoney(r.giaBan)} = ${tpl.fmtMoney(r.thanhTien)} ₫`),
+        ...itemLines,
         "------------------------",
-        `Trước VAT: ${tpl.fmtMoney(totals.subtotal)} ₫`,
-        `VAT (${totals.vatRate}%): ${tpl.fmtMoney(totals.vatAmount)} ₫`,
-        `TỔNG THANH TOÁN: ${tpl.fmtMoney(totals.grandTotal)} ₫`
+        ...summaryLines
       ].filter(Boolean);
       try {
         await navigator.clipboard.writeText(lines.join("\n"));

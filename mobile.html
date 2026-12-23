@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./css/mobile-tokens.css?v=20261218e">
-  <link rel="stylesheet" href="./css/mobile.css?v=20261218e">
+  <link rel="stylesheet" href="./css/mobile.css?v=20261223a">
 </head>
 <body>
   <div id="mobileAppRoot" class="mobile-shell">
@@ -87,6 +87,7 @@
                 <polyline points="6 9 12 15 18 9"></polyline>
               </svg>
             </button>
+            <button type="button" id="btnCtHideVat" class="ct-capsule" aria-pressed="false" title="Ẩn dòng VAT và tự cộng VAT vào đơn giá để báo khách lẻ">Gộp &amp; ẩn VAT</button>
             <button type="button" class="ct-capsule" data-open-bulk="1">Dán mã</button>
             <span id="ctSavingsDelta" class="ct-delta-pair tabular">
               <span id="ctSavingsVal">−0 ₫</span>
@@ -110,7 +111,7 @@
             <div class="ct-meter-track"><div id="ctMeterSub" class="ct-meter-fill" style="width:0%;"></div></div>
           </div>
           <div class="ct-metric-tile">
-            <div class="ct-tile-lbl">Thuế VAT</div>
+            <div id="ctVatTileLbl" class="ct-tile-lbl">Thuế VAT</div>
             <div class="ct-tile-val tabular"><span id="ctVatShort">0</span><span class="ct-tile-unit">tr</span></div>
             <div class="ct-meter-track"><div id="ctMeterVat" class="ct-meter-fill" style="width:0%;"></div></div>
           </div>
@@ -370,6 +371,27 @@
           <label class="kv-label" for="mVatPct">Thuế VAT (%)</label>
           <input id="mVatPct" type="number" min="0" max="100" step="1" class="kv-input tabular">
         </div>
+        <label class="kv-row kv-toggle-row" for="mHideVat">
+          <span class="kv-label">Ẩn VAT (tự cộng vào giá)</span>
+          <span class="m-ios-switch">
+            <input id="mHideVat" type="checkbox">
+            <span class="m-ios-track" aria-hidden="true"></span>
+          </span>
+        </label>
+        <label class="kv-row kv-toggle-row" for="mHideRetailPrice">
+          <span class="kv-label">Ẩn cột Giá lẻ khi xuất</span>
+          <span class="m-ios-switch">
+            <input id="mHideRetailPrice" type="checkbox">
+            <span class="m-ios-track" aria-hidden="true"></span>
+          </span>
+        </label>
+        <label class="kv-row kv-toggle-row" for="mHideDiscount">
+          <span class="kv-label">Ẩn cột Chiết khấu khi xuất</span>
+          <span class="m-ios-switch">
+            <input id="mHideDiscount" type="checkbox">
+            <span class="m-ios-track" aria-hidden="true"></span>
+          </span>
+        </label>
         <div class="kv-row">
           <label class="kv-label" for="mShipFee">Phí vận chuyển (B2B)</label>
           <input id="mShipFee" type="number" min="0" step="10000" class="kv-input tabular" placeholder="0">
@@ -636,10 +658,10 @@
   <script src="./js/sheets-api.js?v=20261215c"></script>
   <script src="./js/vendor/qrcode.min.js"></script>
   <script src="./js/vietqr.js?v=20261216e"></script>
-  <script src="./js/quotation-template.js?v=20261217b"></script>
+  <script src="./js/quotation-template.js?v=20261223a"></script>
   <script src="./js/vendor/exceljs.min.js"></script>
-  <script src="./js/excel-exporter.js?v=20261217a"></script>
+  <script src="./js/excel-exporter.js?v=20261223a"></script>
   <script src="./js/contract-handover.js?v=20261218h"></script>
-  <script src="./js/mobile-app.js?v=20261218h"></script>
+  <script src="./js/mobile-app.js?v=20261223a"></script>
 </body>
 </html>

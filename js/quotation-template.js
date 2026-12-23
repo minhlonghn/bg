@@ -133,35 +133,76 @@
     return parts.join(" - ");
   }
 
+  function sanitizeNotesForHiddenVat(text) {
+    if (!text) return "";
+    return String(text)
+      .split(/\r?\n/)
+      .map((line) => {
+        const trimmed = line.trim();
+        if (/^[-•*]?\s*Giá trên đã bao gồm VAT\s*\(\d+(?:[.,]\d+)?%\)\.?\s*$/i.test(trimmed)) {
+          return "";
+        }
+        return line
+          .replace(/\s*(?:&|và|\+)\s*(?:thuế\s*)?VAT\s*\(\d+(?:[.,]\d+)?%\)/gi, "")
+          .replace(/\s*\((?:đã\s*)?bao gồm VAT[^)]*\)/gi, "");
+      })
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .join("\n");
+  }
+
   function computeTotals(items, vatPercent, quoteOrOpts) {
     const opts = quoteOrOpts && typeof quoteOrOpts === "object" ? quoteOrOpts : {};
     const isB2b = opts.quoteType === "b2b";
+    const hideVat = Boolean(opts.hideVat);
     const vatRate = Number(vatPercent != null ? vatPercent : 8);
+    const vatFactor = 1 + vatRate / 100;
 
     let totalQty = 0;
     let itemsSubtotal = 0;
+    let itemsDisplaySubtotal = 0;
 
     const rows = (items || []).map((item, idx) => {
       const sl = Math.max(0, Number(item.sl) || 0);
       const giaLe = Math.max(0, Number(item.giaLe) || 0);
-      const giaLeCoVat = Math.round(giaLe * (1 + vatRate / 100));
+      const giaLeCoVat = Math.round(giaLe * vatFactor);
       const giaBan = Math.max(0, Number(item.giaBan) || 0);
       const hasCk = item.ck != null && item.ck !== "" && !Number.isNaN(Number(item.ck));
       const ck = hasCk
         ? Number(item.ck)
         : (giaLe > 0 ? Number(((1 - giaBan / giaLe) * 100).toFixed(2)) : 0);
 
+      const isFormulaDerivedGiaBan = giaLe > 0 && giaBan === Math.round(giaLe * (1 - ck / 100));
+      const giaBanCoVat = isFormulaDerivedGiaBan
+        ? Math.round(giaLeCoVat * (1 - ck / 100))
+        : Math.round(giaBan * vatFactor);
+
       const giaIn = isB2b ? Math.max(0, Math.round(Number(item.giaIn) || 0)) : 0;
       const giaHop = isB2b ? Math.max(0, Math.round(Number(item.giaHop) || 0)) : 0;
       const giaTui = isB2b ? Math.max(0, Math.round(Number(item.giaTui) || 0)) : 0;
+      const giaInCoVat = isB2b ? Math.round(giaIn * vatFactor) : 0;
+      const giaHopCoVat = isB2b ? Math.round(giaHop * vatFactor) : 0;
+      const giaTuiCoVat = isB2b ? Math.round(giaTui * vatFactor) : 0;
+
       const donGiaB2b = giaBan + giaIn + giaHop + giaTui;
+      const donGiaB2bCoVat = giaBanCoVat + giaInCoVat + giaHopCoVat + giaTuiCoVat;
       const effectiveUnit = isB2b ? donGiaB2b : giaBan;
 
       const thanhTien = Math.round(sl * effectiveUnit);
-      const tongCongCoVat = Math.round(thanhTien * (1 + vatRate / 100));
+      const tongCongCoVat = Math.round(thanhTien * vatFactor);
+
+      const giaLeDisplay = hideVat ? giaLeCoVat : giaLe;
+      const giaBanDisplay = hideVat ? giaBanCoVat : giaBan;
+      const giaInDisplay = hideVat ? giaInCoVat : giaIn;
+      const giaHopDisplay = hideVat ? giaHopCoVat : giaHop;
+      const giaTuiDisplay = hideVat ? giaTuiCoVat : giaTui;
+      const donGiaB2bDisplay = hideVat ? donGiaB2bCoVat : donGiaB2b;
+      const effectiveUnitDisplay = isB2b ? donGiaB2bDisplay : giaBanDisplay;
+      const thanhTienDisplay = hideVat ? Math.round(sl * effectiveUnitDisplay) : thanhTien;
 
       totalQty += sl;
       itemsSubtotal += thanhTien;
+      itemsDisplaySubtotal += thanhTienDisplay;
 
       return Object.assign({}, item, {
         stt: idx + 1,
@@ -171,12 +212,26 @@
         giaLeCoVat,
         ck,
         giaBan,
+        giaBanCoVat,
+        isFormulaDerivedGiaBan,
         giaIn,
         giaHop,
         giaTui,
+        giaInCoVat,
+        giaHopCoVat,
+        giaTuiCoVat,
         donGiaB2b,
+        donGiaB2bCoVat,
         thanhTien,
-        tongCongCoVat
+        tongCongCoVat,
+        giaLeDisplay,
+        giaBanDisplay,
+        giaInDisplay,
+        giaHopDisplay,
+        giaTuiDisplay,
+        donGiaB2bDisplay,
+        effectiveUnitDisplay,
+        thanhTienDisplay
       });
     });
 
@@ -188,16 +243,24 @@
     const hasExtraFees = extraFeeCount > 0;
 
     const shippingFee = isB2b ? Math.max(0, Math.round(Number(opts.phiVanChuyen) || 0)) : 0;
+    const shippingFeeDisplay = hideVat ? Math.round(shippingFee * vatFactor) : shippingFee;
     const subtotal = itemsSubtotal + shippingFee;
-    const vatAmount = Math.round((subtotal * vatRate) / 100);
-    const grandTotal = subtotal + vatAmount;
+    const grandTotal = hideVat
+      ? itemsDisplaySubtotal + shippingFeeDisplay
+      : subtotal + Math.round((subtotal * vatRate) / 100);
+    const vatAmount = hideVat
+      ? Math.max(0, grandTotal - subtotal)
+      : Math.round((subtotal * vatRate) / 100);
 
     return {
       isB2b,
+      hideVat,
       rows,
       totalQty,
       itemsSubtotal,
+      itemsDisplaySubtotal,
       shippingFee,
+      shippingFeeDisplay,
       subtotal,
       vatRate,
       vatAmount,
@@ -713,7 +776,8 @@
       border-bottom: 1.2pt solid #153866 !important;
     }
     .grand-row .summary-label,
-    .grand-row .summary-val {
+    .grand-row .summary-val,
+    .grand-row .summary-qty {
       color: #153866 !important;
       font-weight: 700 !important;
       font-size: 8.6pt !important;
@@ -933,9 +997,10 @@
     const contactWithTel = [quote.nguoiLienHe, quote.telKh].map((v) => String(v || "").trim()).filter(Boolean).join(" - ");
     const imageTemplate = s.image_url_template || window.APP_CONFIG.IMAGE_URL_TEMPLATE;
 
+    const hideVat = Boolean(totals.hideVat);
     const showDiscount = !quote.hideDiscount;
     const showRetailPrice = !quote.hideRetailPrice;
-    const showRowTotalWithVat = Boolean(quote.b2bOptionsMode);
+    const showRowTotalWithVat = Boolean(quote.b2bOptionsMode) && !hideVat;
     const showGiaIn = totals.showGiaIn;
     const showGiaHop = totals.showGiaHop;
     const showGiaTui = totals.showGiaTui;
@@ -993,15 +1058,15 @@
     }
 
     const giaLeStrs = totals.rows.map((r) => (r.giaLeCoVat > 0 ? fmtMoney(r.giaLeCoVat) : "-"));
-    const giaBanStrs = totals.rows.map((r) => (r.giaBan > 0 ? fmtMoney(r.giaBan) : "-"));
-    const giaInStrs = totals.rows.map((r) => (r.giaIn > 0 ? fmtMoney(r.giaIn) : "-"));
-    const giaHopStrs = totals.rows.map((r) => (r.giaHop > 0 ? fmtMoney(r.giaHop) : "-"));
-    const giaTuiStrs = totals.rows.map((r) => (r.giaTui > 0 ? fmtMoney(r.giaTui) : "-"));
-    const donGiaStrs = totals.rows.map((r) => (r.donGiaB2b > 0 ? fmtMoney(r.donGiaB2b) : "-"));
+    const giaBanStrs = totals.rows.map((r) => (r.giaBanDisplay > 0 ? fmtMoney(r.giaBanDisplay) : "-"));
+    const giaInStrs = totals.rows.map((r) => (r.giaInDisplay > 0 ? fmtMoney(r.giaInDisplay) : "-"));
+    const giaHopStrs = totals.rows.map((r) => (r.giaHopDisplay > 0 ? fmtMoney(r.giaHopDisplay) : "-"));
+    const giaTuiStrs = totals.rows.map((r) => (r.giaTuiDisplay > 0 ? fmtMoney(r.giaTuiDisplay) : "-"));
+    const donGiaStrs = totals.rows.map((r) => (r.donGiaB2bDisplay > 0 ? fmtMoney(r.donGiaB2bDisplay) : "-"));
     const slStrs = totals.rows.map((r) => fmtInt(r.sl));
-    const ttStrs = totals.rows.map((r) => (r.sl === 0 || r.thanhTien === 0 ? "-" : fmtMoney(r.thanhTien)));
+    const ttStrs = totals.rows.map((r) => (r.sl === 0 || r.thanhTienDisplay === 0 ? "-" : fmtMoney(r.thanhTienDisplay)));
     if (!showRowTotalWithVat) {
-      ttStrs.push(fmtMoney(totals.subtotal), fmtMoney(totals.grandTotal));
+      ttStrs.push(fmtMoney(hideVat ? totals.itemsDisplaySubtotal : totals.subtotal), fmtMoney(totals.grandTotal));
     }
     const tcStrs = totals.rows.map((r) => (r.sl === 0 || r.tongCongCoVat === 0 ? "-" : fmtMoney(r.tongCongCoVat)));
     const giaBanCkStrs = showDiscount
@@ -1126,16 +1191,21 @@
         <col style="width:${ttColW}px;">${showRowTotalWithVat ? `\n        <col style="width:${tcColW}px;">` : ""}
       </colgroup>`;
 
+    const b2bGiaLeHead = hideVat ? "GIÁ BÁN LẺ" : "GIÁ BÁN LẺ<br>(+VAT)";
+    const b2bGiaBanGroupHead = hideVat ? "GIÁ BÁN" : "GIÁ BÁN (-VAT)";
+    const b2bGiaBanSingleHead = hideVat ? "GIÁ BÁN" : "GIÁ BÁN<br>(-VAT)";
+    const b2bTtHead = hideVat ? "THÀNH TIỀN" : "THÀNH TIỀN<br>(-VAT)";
+
     const theadHtml = hasExtraFees
       ? `<thead>
         <tr>
           <th rowspan="2">STT</th>
           <th rowspan="2">SẢN PHẨM</th>
           <th rowspan="2">HÌNH ẢNH</th>
-          <th rowspan="2">ĐVT</th>${showRetailPrice ? "\n          <th rowspan=\"2\">GIÁ BÁN LẺ<br>(+VAT)</th>" : ""}
-          <th colspan="${priceSubColCount}">GIÁ BÁN (-VAT)</th>
+          <th rowspan="2">ĐVT</th>${showRetailPrice ? `\n          <th rowspan="2">${b2bGiaLeHead}</th>` : ""}
+          <th colspan="${priceSubColCount}">${b2bGiaBanGroupHead}</th>
           <th rowspan="2">SỐ<br>LƯỢNG</th>
-          <th rowspan="2">THÀNH TIỀN<br>(-VAT)</th>${showRowTotalWithVat ? "\n          <th rowspan=\"2\">TỔNG CỘNG<br>(+VAT)</th>" : ""}
+          <th rowspan="2">${b2bTtHead}</th>${showRowTotalWithVat ? "\n          <th rowspan=\"2\">TỔNG CỘNG<br>(+VAT)</th>" : ""}
         </tr>
         <tr class="sub-head">
           <th>GIÁ SP</th>${showGiaIn ? "\n          <th>PHÍ IN</th>" : ""}${
@@ -1149,10 +1219,10 @@
           <th>STT</th>
           <th>SẢN PHẨM</th>
           <th>HÌNH ẢNH</th>
-          <th>ĐVT</th>${showRetailPrice ? "\n          <th>GIÁ BÁN LẺ<br>(+VAT)</th>" : ""}
-          <th>GIÁ BÁN<br>(-VAT)</th>
+          <th>ĐVT</th>${showRetailPrice ? `\n          <th>${b2bGiaLeHead}</th>` : ""}
+          <th>${b2bGiaBanSingleHead}</th>
           <th>SỐ<br>LƯỢNG</th>
-          <th>THÀNH TIỀN<br>(-VAT)</th>${showRowTotalWithVat ? "\n          <th>TỔNG CỘNG<br>(+VAT)</th>" : ""}
+          <th>${b2bTtHead}</th>${showRowTotalWithVat ? "\n          <th>TỔNG CỘNG<br>(+VAT)</th>" : ""}
         </tr>
       </thead>`;
 
@@ -1162,25 +1232,25 @@
             const imgSrc = row.hideImage
               ? ""
               : (row.customImage || (!row.isExternal && row.msp ? getImageUrl(row.msp, imageTemplate) : ""));
-            const thanhTienCell = row.sl === 0 || row.thanhTien === 0 ? "-" : fmtMoney(row.thanhTien);
+            const thanhTienCell = row.sl === 0 || row.thanhTienDisplay === 0 ? "-" : fmtMoney(row.thanhTienDisplay);
             const tongCongCell = row.sl === 0 || row.tongCongCoVat === 0 ? "-" : fmtMoney(row.tongCongCoVat);
             const ckInline = showDiscount && row.ck > 0
               ? `<span class="c-ck-sub">(-${fmtPercent(row.ck)})</span>`
               : "";
-            const giaSpInner = row.giaBan > 0
-              ? `<span class="c-price-anchor"><span>${fmtMoney(row.giaBan)}</span>${ckInline}</span>`
+            const giaSpInner = row.giaBanDisplay > 0
+              ? `<span class="c-price-anchor"><span>${fmtMoney(row.giaBanDisplay)}</span>${ckInline}</span>`
               : "-";
 
             const priceCells = hasExtraFees
               ? `
             <td class="c-num">${giaSpInner}</td>${
-                showGiaIn ? `\n            <td class="c-num">${row.giaIn > 0 ? fmtMoney(row.giaIn) : "-"}</td>` : ""
+                showGiaIn ? `\n            <td class="c-num">${row.giaInDisplay > 0 ? fmtMoney(row.giaInDisplay) : "-"}</td>` : ""
               }${
-                showGiaHop ? `\n            <td class="c-num">${row.giaHop > 0 ? fmtMoney(row.giaHop) : "-"}</td>` : ""
+                showGiaHop ? `\n            <td class="c-num">${row.giaHopDisplay > 0 ? fmtMoney(row.giaHopDisplay) : "-"}</td>` : ""
               }${
-                showGiaTui ? `\n            <td class="c-num">${row.giaTui > 0 ? fmtMoney(row.giaTui) : "-"}</td>` : ""
+                showGiaTui ? `\n            <td class="c-num">${row.giaTuiDisplay > 0 ? fmtMoney(row.giaTuiDisplay) : "-"}</td>` : ""
               }
-            <td class="c-num c-strong">${row.donGiaB2b > 0 ? fmtMoney(row.donGiaB2b) : "-"}</td>`
+            <td class="c-num c-strong">${row.donGiaB2bDisplay > 0 ? fmtMoney(row.donGiaB2bDisplay) : "-"}</td>`
               : `\n            <td class="c-num c-strong">${giaSpInner}</td>`;
 
             const giaLeCell = showRetailPrice
@@ -1211,13 +1281,31 @@
 
     let summaryRowsHtml = "";
     if (quote.b2bOptionsMode) {
-      if (totals.shippingFee > 0) {
+      if (totals.shippingFeeDisplay > 0) {
         summaryRowsHtml = `
         <tr class="summary-row">
-          <td colspan="${summaryLabelColspan}" class="summary-label">PHÍ VẬN CHUYỂN (CHƯA VAT)</td>
-          <td colspan="${summaryValColspan}" class="summary-val">${fmtMoney(totals.shippingFee)}</td>
+          <td colspan="${summaryLabelColspan}" class="summary-label">${hideVat ? "PHÍ VẬN CHUYỂN" : "PHÍ VẬN CHUYỂN (CHƯA VAT)"}</td>
+          <td colspan="${summaryValColspan}" class="summary-val">${fmtMoney(totals.shippingFeeDisplay)}</td>
         </tr>`;
       }
+    } else if (hideVat) {
+      const shippingRows = totals.shippingFeeDisplay > 0
+        ? `
+        <tr class="summary-row">
+          <td colspan="${summaryLabelColspan}" class="summary-label">TIỀN HÀNG</td>
+          <td colspan="${summaryValColspan}" class="summary-val">${fmtMoney(totals.itemsDisplaySubtotal)}</td>
+        </tr>
+        <tr class="summary-row">
+          <td colspan="${summaryLabelColspan}" class="summary-label">PHÍ VẬN CHUYỂN</td>
+          <td colspan="${summaryValColspan}" class="summary-val">${fmtMoney(totals.shippingFeeDisplay)}</td>
+        </tr>`
+        : "";
+
+      summaryRowsHtml = `${shippingRows}
+        <tr class="grand-row">
+          <td colspan="${summaryLabelColspan}" class="summary-label">TỔNG GIÁ TRỊ THANH TOÁN</td>
+          <td colspan="${summaryValColspan}" class="summary-val">${fmtMoney(totals.grandTotal)}</td>
+        </tr>`;
     } else {
       const shippingRows = totals.shippingFee > 0
         ? `
@@ -1247,9 +1335,11 @@
     }
 
     const b2bDef = window.APP_CONFIG.B2B_DEFAULTS || {};
-    const ghiChuText = quote.ghiChu != null && quote.ghiChu !== ""
+    const rawB2bGhiChu = quote.ghiChu != null && quote.ghiChu !== ""
       ? quote.ghiChu
       : (b2bDef.ghi_chu || `- Báo giá trên đã bao gồm chi phí in ấn & VAT (${totals.vatRate}%).`);
+    const ghiChuText = hideVat ? sanitizeNotesForHiddenVat(rawB2bGhiChu) : rawB2bGhiChu;
+    const ghiChuHtml = renderMultilineNotesHtml(ghiChuText);
     const ptttTitle = quote.ptttTitle != null ? quote.ptttTitle : "";
     const ptttLine1 = quote.ptttLine1 != null ? quote.ptttLine1 : (b2bDef.pttt_line1 || "");
     const ptttLine2 = quote.ptttLine2 != null ? quote.ptttLine2 : (b2bDef.pttt_line2 || "");
@@ -1404,10 +1494,14 @@
 
     <div class="terms-block">
       <div class="terms-grid">
-        <div class="terms-section">
+        ${
+          ghiChuHtml
+            ? `<div class="terms-section">
           <div class="terms-section-title">GHI CHÚ:</div>
-          ${renderMultilineNotesHtml(ghiChuText)}
-        </div>
+          ${ghiChuHtml}
+        </div>`
+            : ""
+        }
 
         <div class="terms-section">
           <div class="terms-section-title">PHƯƠNG THỨC THANH TOÁN:${ptttTitle ? ` <span style="font-weight:500;color:#1E293B;">${escapeHtml(ptttTitle)}</span>` : ""}</div>
@@ -1469,6 +1563,7 @@
     const greetingTarget = quote.tenKhachHang || quote.nguoiLienHe || "";
     const contactWithTel = [quote.nguoiLienHe, quote.telKh].map((v) => String(v || "").trim()).filter(Boolean).join(" - ");
     const imageTemplate = s.image_url_template || window.APP_CONFIG.IMAGE_URL_TEMPLATE;
+    const hideVat = Boolean(totals.hideVat);
     const showDiscount = !quote.hideDiscount;
     const showRetailPrice = !quote.hideRetailPrice;
     const hiddenCount = (showRetailPrice ? 0 : 1) + (showDiscount ? 0 : 1);
@@ -1489,9 +1584,9 @@
 
     const stdSlStrs = totals.rows.map((r) => fmtInt(r.sl));
     stdSlStrs.push(fmtInt(totals.totalQty));
-    const stdGiaLeStrs = totals.rows.map((r) => (r.giaLe > 0 ? fmtMoney(r.giaLe) : "-"));
-    const stdGiaBanStrs = totals.rows.map((r) => (r.giaBan > 0 ? fmtMoney(r.giaBan) : "-"));
-    const stdTtStrs = totals.rows.map((r) => (r.sl === 0 || r.thanhTien === 0 ? "-" : fmtMoney(r.thanhTien)));
+    const stdGiaLeStrs = totals.rows.map((r) => (r.giaLeDisplay > 0 ? fmtMoney(r.giaLeDisplay) : "-"));
+    const stdGiaBanStrs = totals.rows.map((r) => (r.giaBanDisplay > 0 ? fmtMoney(r.giaBanDisplay) : "-"));
+    const stdTtStrs = totals.rows.map((r) => (r.sl === 0 || r.thanhTienDisplay === 0 ? "-" : fmtMoney(r.thanhTienDisplay)));
 
     const STD_PAGE_CONTENT_PX = 722;
     const minTenW = 104;
@@ -1601,10 +1696,10 @@
               ? ""
               : (row.customImage || (!row.isExternal && row.msp ? getImageUrl(row.msp, imageTemplate) : ""));
             const giaLeCell = showRetailPrice
-              ? `\n            <td class="col-num">${row.giaLe > 0 ? fmtMoney(row.giaLe) : "-"}</td>`
+              ? `\n            <td class="col-num">${row.giaLeDisplay > 0 ? fmtMoney(row.giaLeDisplay) : "-"}</td>`
               : "";
-            const giaBanCell = row.giaBan > 0 ? fmtMoney(row.giaBan) : "-";
-            const thanhTienCell = row.sl === 0 || row.thanhTien === 0 ? "-" : fmtMoney(row.thanhTien);
+            const giaBanCell = row.giaBanDisplay > 0 ? fmtMoney(row.giaBanDisplay) : "-";
+            const thanhTienCell = row.sl === 0 || row.thanhTienDisplay === 0 ? "-" : fmtMoney(row.thanhTienDisplay);
             const ckText = row.giaLe === 0 && row.ck === 0 ? "-" : fmtPercent(row.ck);
             const ckCell = showDiscount ? `\n            <td class="col-ck">${ckText}</td>` : "";
             return `
@@ -1631,7 +1726,35 @@
             <td colspan="${totalCols}" style="text-align:center;color:#64748B;padding:22px;">Chưa có sản phẩm trong báo giá</td>
           </tr>`;
 
-    const ghiChuText = quote.ghiChu != null ? quote.ghiChu : `Giá trên đã bao gồm VAT (${totals.vatRate}%).`;
+    const rawStdGhiChu = quote.ghiChu != null
+      ? quote.ghiChu
+      : (hideVat ? "" : `Giá trên đã bao gồm VAT (${totals.vatRate}%).`);
+    const ghiChuText = hideVat ? sanitizeNotesForHiddenVat(rawStdGhiChu) : rawStdGhiChu;
+    const stdGhiChuHtml = renderMultilineNotesHtml(ghiChuText);
+    const stdGiaLeHead = hideVat ? "GIÁ LẺ" : "GIÁ LẺ<br>(-VAT)";
+    const stdGiaBanHead = hideVat ? "GIÁ BÁN" : "GIÁ BÁN<br>(-VAT)";
+    const stdTtHead = hideVat ? "THÀNH TIỀN" : "THÀNH TIỀN<br>(-VAT)";
+    const stdSummaryRowsHtml = hideVat
+      ? `<tr class="grand-row">
+          <td colspan="6" class="summary-label">TỔNG SỐ LƯỢNG</td>
+          <td class="summary-qty">${fmtInt(totals.totalQty)}</td>
+          <td colspan="${totalCols - 9}" class="summary-label">TỔNG TIỀN THANH TOÁN</td>
+          <td colspan="2" class="summary-val">${fmtMoney(totals.grandTotal)}</td>
+        </tr>`
+      : `<tr class="summary-row">
+          <td colspan="6" class="summary-label">TỔNG SỐ LƯỢNG</td>
+          <td class="summary-qty">${fmtInt(totals.totalQty)}</td>
+          <td colspan="${totalCols - 9}" class="summary-label">TỔNG TIỀN (CHƯA VAT)</td>
+          <td colspan="2" class="summary-val">${fmtMoney(totals.subtotal)}</td>
+        </tr>
+        <tr class="summary-row">
+          <td colspan="${totalCols - 2}" class="summary-label">THUẾ GTGT (VAT ${totals.vatRate}%)</td>
+          <td colspan="2" class="summary-val">${fmtMoney(totals.vatAmount)}</td>
+        </tr>
+        <tr class="grand-row">
+          <td colspan="${totalCols - 2}" class="summary-label">TỔNG TIỀN THANH TOÁN</td>
+          <td colspan="2" class="summary-val">${fmtMoney(totals.grandTotal)}</td>
+        </tr>`;
     const ptttTitle = quote.ptttTitle != null ? quote.ptttTitle : s.pttt_title;
     const ptttLine1 = quote.ptttLine1 != null ? quote.ptttLine1 : s.pttt_line1;
     const ptttLine2 = quote.ptttLine2 != null ? quote.ptttLine2 : s.pttt_line2;
@@ -1768,36 +1891,27 @@
           <th>HOA<br>VĂN</th>
           <th>ĐVT</th>
           <th>SL</th>
-          <th>HÌNH ẢNH</th>${showRetailPrice ? "\n          <th>GIÁ LẺ<br>(-VAT)</th>" : ""}${showDiscount ? "\n          <th>% CK</th>" : ""}
-          <th>GIÁ BÁN<br>(-VAT)</th>
-          <th>THÀNH TIỀN<br>(-VAT)</th>
+          <th>HÌNH ẢNH</th>${showRetailPrice ? `\n          <th>${stdGiaLeHead}</th>` : ""}${showDiscount ? "\n          <th>% CK</th>" : ""}
+          <th>${stdGiaBanHead}</th>
+          <th>${stdTtHead}</th>
         </tr>
       </thead>
       <tbody>
         ${itemRowsHtml}
-        <tr class="summary-row">
-          <td colspan="6" class="summary-label">TỔNG SỐ LƯỢNG</td>
-          <td class="summary-qty">${fmtInt(totals.totalQty)}</td>
-          <td colspan="${totalCols - 9}" class="summary-label">TỔNG TIỀN (CHƯA VAT)</td>
-          <td colspan="2" class="summary-val">${fmtMoney(totals.subtotal)}</td>
-        </tr>
-        <tr class="summary-row">
-          <td colspan="${totalCols - 2}" class="summary-label">THUẾ GTGT (VAT ${totals.vatRate}%)</td>
-          <td colspan="2" class="summary-val">${fmtMoney(totals.vatAmount)}</td>
-        </tr>
-        <tr class="grand-row">
-          <td colspan="${totalCols - 2}" class="summary-label">TỔNG TIỀN THANH TOÁN</td>
-          <td colspan="2" class="summary-val">${fmtMoney(totals.grandTotal)}</td>
-        </tr>
+        ${stdSummaryRowsHtml}
       </tbody>
     </table>
 
     <div class="terms-block">
       <div class="terms-grid">
-        <div class="terms-section">
+        ${
+          stdGhiChuHtml
+            ? `<div class="terms-section">
           <div class="terms-section-title">GHI CHÚ:</div>
-          ${renderMultilineNotesHtml(ghiChuText)}
-        </div>
+          ${stdGhiChuHtml}
+        </div>`
+            : ""
+        }
 
         <div class="terms-section">
           <div class="terms-section-title">PHƯƠNG THỨC THANH TOÁN:${ptttTitle ? ` <span style="font-weight:500;color:#1E293B;">${escapeHtml(ptttTitle)}</span>` : ""}</div>
@@ -1846,6 +1960,7 @@
     computePaymentBreakdown,
     numberToVietnameseWords,
     composeB2bProductName,
+    sanitizeNotesForHiddenVat,
     buildQuotationHTML,
     getImageUrl,
     fmtMoney,

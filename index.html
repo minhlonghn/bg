@@ -36,7 +36,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./css/desktop-tokens.css?v=20261218k">
-  <link rel="stylesheet" href="./css/styles.css?v=20261221a">
+  <link rel="stylesheet" href="./css/styles.css?v=20261223a">
 </head>
 <body>
   <header class="app-header">
@@ -378,6 +378,10 @@
                     <label for="fVatPercent" class="wb-ctrl-prefix">VAT %</label>
                     <input type="number" id="fVatPercent" class="input input-num-center wb-pct-input" min="0" max="100" step="1" value="8">
                   </div>
+                  <label class="wb-vat-merge-pill" for="fHideVatQuick" title="Ẩn dòng thuế VAT ở cuối bảng và tự cộng gộp VAT thẳng vào đơn giá từng sản phẩm (dùng khi báo khách lẻ)">
+                    <input type="checkbox" id="fHideVatQuick">
+                    <span>Gộp &amp; ẩn VAT</span>
+                  </label>
                 </div>
               </div>
 
@@ -445,6 +449,10 @@
                   </summary>
                   <div class="wb-popover-panel wb-popover-right">
                     <div class="wb-popover-group">
+                      <label id="wrapHideVat" class="wb-menu-toggle" for="fHideVat">
+                        <input type="checkbox" id="fHideVat">
+                        <span>Ẩn VAT (tự cộng VAT vào đơn giá)</span>
+                      </label>
                       <label id="wrapHideRetailPrice" class="wb-menu-toggle" for="fHideRetailPrice">
                         <input type="checkbox" id="fHideRetailPrice">
                         <span>Ẩn cột Giá lẻ khi xuất file</span>
@@ -509,16 +517,16 @@
                     <span class="stat-label">Vận chuyển (-VAT)</span>
                     <span id="statShipping" class="stat-value">0</span>
                   </div>
-                  <div class="stat-item">
+                  <div id="statSubtotalItem" class="stat-item">
                     <span class="stat-label">Trước VAT</span>
                     <span id="statSubtotal" class="stat-value">0</span>
                   </div>
-                  <div class="stat-item">
-                    <span class="stat-label">VAT (<span id="statVatLabel">8</span>%)</span>
+                  <div id="statVatItem" class="stat-item">
+                    <span id="statVatTitle" class="stat-label">VAT (<span id="statVatLabel">8</span>%)</span>
                     <span id="statVat" class="stat-value">0</span>
                   </div>
                   <div class="stat-item stat-item-grand">
-                    <span id="statGrandLabel" class="stat-label">Tổng thanh toán</span>
+                    <span id="statGrandLabel" class="stat-label">Tổng thanh toán <span id="statHideVatBadge" class="stat-vat-merged-badge" style="display:none;">Đã gộp &amp; ẩn VAT</span></span>
                     <span id="statGrandTotal" class="stat-value grand">0</span>
                   </div>
                   <span id="statB2bOptionsNote" class="b2b-options-note" style="display:none;">Chế độ nhiều phương án: ẩn dòng tổng cuối khi xuất file</span>
@@ -1340,11 +1348,11 @@
   <script src="./js/sheets-api.js?v=20261221a"></script>
   <script src="./js/vendor/qrcode.min.js"></script>
   <script src="./js/vietqr.js?v=20261216e"></script>
-  <script src="./js/quotation-template.js?v=20261217b"></script>
+  <script src="./js/quotation-template.js?v=20261223a"></script>
   <script src="./js/vendor/exceljs.min.js"></script>
-  <script src="./js/excel-exporter.js?v=20261217a"></script>
+  <script src="./js/excel-exporter.js?v=20261223a"></script>
   <script src="./js/contract-handover.js?v=20261221a"></script>
-  <script src="./js/app.js?v=20261221a"></script>
+  <script src="./js/app.js?v=20261223a"></script>
   <script src="./js/quote-stock-checker.js?v=20261217a"></script>
 </body>
 </html>

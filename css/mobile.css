@@ -315,6 +315,13 @@ textarea {
   background: var(--bg-raised);
 }
 
+.ct-capsule.is-active {
+  background: var(--ink-primary);
+  border-color: var(--ink-primary);
+  color: #FFFFFF;
+  font-weight: 500;
+}
+
 .ct-delta-pair {
   display: inline-flex;
   align-items: center;
@@ -802,6 +809,56 @@ textarea {
 
 .kv-input::placeholder {
   color: var(--ink-tertiary);
+}
+
+.kv-toggle-row {
+  cursor: pointer;
+  user-select: none;
+}
+
+.m-ios-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.m-ios-switch input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+}
+
+.m-ios-track {
+  position: relative;
+  width: 44px;
+  height: 26px;
+  border-radius: 9999px;
+  background: var(--bg-raised-strong);
+  transition: background-color 0.18s ease;
+}
+
+.m-ios-track::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+  transition: transform 0.18s ease;
+}
+
+.m-ios-switch input:checked + .m-ios-track {
+  background: var(--ink-primary);
+}
+
+.m-ios-switch input:checked + .m-ios-track::after {
+  transform: translateX(18px);
 }
 
 /* Horizontal Filter / Payment Chips */

@@ -300,6 +300,7 @@
       soBg: defaultSoBg(today),
       ngayBg: today,
       hieuLucDen: addDaysIso(today, validDays),
+      hideVat: false,
       hideDiscount: false,
       hideRetailPrice: false,
       tenKhachHang: "",
@@ -523,6 +524,7 @@
 
     const thead = $("itemsThead");
     if (thead) {
+      const stdTotalLabel = q.hideVat ? "Thành tiền (+VAT)" : "Thành tiền";
       thead.innerHTML = isB2b
         ? `<tr>
             <th class="col-stt">STT</th>
@@ -552,8 +554,8 @@
             <th class="col-img">Hình ảnh</th>
             <th class="col-price text-right">Giá lẻ (-VAT)</th>
             <th class="col-ck text-right">CK %</th>
-            <th class="col-price text-right">Giá bán (-VAT)</th>
-            <th class="col-total text-right">Thành tiền</th>
+            <th class="col-price text-right">${q.hideVat ? "Giá bán (gốc -VAT)" : "Giá bán (-VAT)"}</th>
+            <th class="col-total text-right">${stdTotalLabel}</th>
             <th class="col-actions">Thao tác</th>
           </tr>`;
     }
@@ -692,6 +694,8 @@
     $("fNgayBg").value = q.ngayBg || "";
     $("fHieuLucDen").value = q.hieuLucDen || "";
     $("fVatPercent").value = q.vatPercent != null ? q.vatPercent : 8;
+    if ($("fHideVat")) $("fHideVat").checked = Boolean(q.hideVat);
+    if ($("fHideVatQuick")) $("fHideVatQuick").checked = Boolean(q.hideVat);
     if ($("fHideDiscount")) $("fHideDiscount").checked = Boolean(q.hideDiscount);
     if ($("fHideRetailPrice")) $("fHideRetailPrice").checked = Boolean(q.hideRetailPrice);
     if ($("fPhiVanChuyen")) $("fPhiVanChuyen").value = Number(q.phiVanChuyen) || 0;
@@ -846,6 +850,10 @@
     q.ngayBg = $("fNgayBg").value;
     q.hieuLucDen = $("fHieuLucDen").value;
     q.vatPercent = Number($("fVatPercent").value) || 0;
+    q.hideVat = Boolean(
+      ($("fHideVat") && $("fHideVat").checked) ||
+      ($("fHideVatQuick") && $("fHideVatQuick").checked)
+    );
     q.hideDiscount = Boolean($("fHideDiscount") && $("fHideDiscount").checked);
     q.hideRetailPrice = Boolean($("fHideRetailPrice") && $("fHideRetailPrice").checked);
     if ($("fPhiVanChuyen")) {
@@ -903,9 +911,18 @@
 
     $("statTotalQty").textContent = tpl.fmtInt(totals.totalQty);
     $("statSubtotal").textContent = tpl.fmtMoney(totals.subtotal);
-    $("statVatLabel").textContent = totals.vatRate;
+    if ($("statVatTitle")) {
+      $("statVatTitle").innerHTML = state.quote.hideVat
+        ? `VAT gộp giá (<span id="statVatLabel">${totals.vatRate}</span>%)`
+        : `VAT (<span id="statVatLabel">${totals.vatRate}</span>%)`;
+    } else if ($("statVatLabel")) {
+      $("statVatLabel").textContent = totals.vatRate;
+    }
     $("statVat").textContent = tpl.fmtMoney(totals.vatAmount);
     $("statGrandTotal").textContent = tpl.fmtMoney(totals.grandTotal);
+    if ($("statHideVatBadge")) {
+      $("statHideVatBadge").style.display = state.quote.hideVat ? "inline-flex" : "none";
+    }
 
     const shipItem = $("statShippingItem");
     if (shipItem) {
@@ -1074,7 +1091,20 @@
           </tr>`;
         }
 
-        const lineTotal = Math.round((Number(item.sl) || 0) * (Number(item.giaBan) || 0));
+        const hideVat = Boolean(state.quote.hideVat);
+        const vatFactor = 1 + vatRate / 100;
+        const giaLeNum = Math.max(0, Number(item.giaLe) || 0);
+        const giaBanNum = Math.max(0, Number(item.giaBan) || 0);
+        const ckNum = Number(item.ck) || 0;
+        const giaLeCoVat = Math.round(giaLeNum * vatFactor);
+        const giaBanCoVat = giaLeNum > 0 && giaBanNum === Math.round(giaLeNum * (1 - ckNum / 100))
+          ? Math.round(giaLeCoVat * (1 - ckNum / 100))
+          : Math.round(giaBanNum * vatFactor);
+        const effectiveStdUnit = hideVat ? giaBanCoVat : giaBanNum;
+        const lineTotal = Math.round((Number(item.sl) || 0) * effectiveStdUnit);
+        const vatUnitPreviewHtml = hideVat
+          ? `<div class="cell-vat-preview" data-vat-unit-preview>${giaBanCoVat > 0 ? `Xuất: ${tpl.fmtMoney(giaBanCoVat)}` : ""}</div>`
+          : "";
         return `
         <tr data-idx="${idx}"${extRowClass}>
           <td class="cell-stt">${idx + 1}${extBadgeHtml}</td>
@@ -1132,6 +1162,7 @@
           </td>
           <td>
             <input type="number" class="cell-input num" data-field="giaBan" min="0" step="100" value="${item.giaBan}">
+            ${vatUnitPreviewHtml}
           </td>
           <td class="line-total-cell">
             ${item.sl === 0 || lineTotal === 0 ? "-" : tpl.fmtMoney(lineTotal)}
@@ -1311,6 +1342,7 @@
       ngayBg: String(q.ngayBg || ""),
       hieuLucDen: String(q.hieuLucDen || ""),
       vatPercent: Number(q.vatPercent != null ? q.vatPercent : 8),
+      hideVat: Boolean(q.hideVat),
       hideDiscount: Boolean(q.hideDiscount),
       hideRetailPrice: Boolean(q.hideRetailPrice),
       tenKhachHang: String(q.tenKhachHang || "").trim(),
@@ -1919,7 +1951,7 @@
           }
         }
         readFormIntoQuote();
-        if (id === "fVatPercent" && state.quote.quoteType === "b2b") {
+        if (id === "fVatPercent" && (state.quote.quoteType === "b2b" || state.quote.hideVat)) {
           renderItemsTable();
           return;
         }
@@ -2054,6 +2086,36 @@
           saveDraftLocal();
         }
       });
+    }
+
+    const handleHideVatToggle = (checked) => {
+      if ($("fHideVat")) $("fHideVat").checked = checked;
+      if ($("fHideVatQuick")) $("fHideVatQuick").checked = checked;
+      if ($("fGhiChu")) {
+        const curNote = $("fGhiChu").value.trim();
+        const vatPct = $("fVatPercent") ? ($("fVatPercent").value || "8") : "8";
+        if (checked && /^Giá trên đã bao gồm VAT\s*\(\d+(?:[.,]\d+)?%\)\.?$/i.test(curNote)) {
+          $("fGhiChu").value = "";
+        } else if (!checked && !curNote && state.quote.quoteType !== "b2b") {
+          $("fGhiChu").value = `Giá trên đã bao gồm VAT (${vatPct}%).`;
+        }
+      }
+      readFormIntoQuote();
+      renderItemsTable();
+      renderTotalsAndPreview(true);
+      showToast(
+        checked
+          ? `Đã bật: Ẩn VAT & tự cộng gộp VAT (${state.quote.vatPercent}%) vào đơn giá`
+          : "Đã tắt ẩn VAT (hiển thị tách dòng VAT như mặc định)",
+        "success"
+      );
+    };
+
+    if ($("fHideVat")) {
+      $("fHideVat").addEventListener("change", (e) => handleHideVatToggle(Boolean(e.target.checked)));
+    }
+    if ($("fHideVatQuick")) {
+      $("fHideVatQuick").addEventListener("change", (e) => handleHideVatToggle(Boolean(e.target.checked)));
     }
 
     if ($("fHideDiscount")) {
@@ -2286,7 +2348,21 @@
         tr.querySelector(".line-total-cell").textContent =
           item.sl === 0 || tongCongB2b === 0 ? "-" : tpl.fmtMoney(tongCongB2b);
       } else {
-        const lineTotal = Math.round((Number(item.sl) || 0) * (Number(item.giaBan) || 0));
+        const vatRate = Number(state.quote.vatPercent != null ? state.quote.vatPercent : 8);
+        const vatFactor = 1 + vatRate / 100;
+        const giaLeNum = Math.max(0, Number(item.giaLe) || 0);
+        const giaBanNum = Math.max(0, Number(item.giaBan) || 0);
+        const ckNum = Number(item.ck) || 0;
+        const giaLeCoVat = Math.round(giaLeNum * vatFactor);
+        const giaBanCoVat = giaLeNum > 0 && giaBanNum === Math.round(giaLeNum * (1 - ckNum / 100))
+          ? Math.round(giaLeCoVat * (1 - ckNum / 100))
+          : Math.round(giaBanNum * vatFactor);
+        const effectiveUnit = state.quote.hideVat ? giaBanCoVat : giaBanNum;
+        const lineTotal = Math.round((Number(item.sl) || 0) * effectiveUnit);
+        const vatPrevEl = tr.querySelector("[data-vat-unit-preview]");
+        if (vatPrevEl) {
+          vatPrevEl.textContent = giaBanCoVat > 0 ? `Xuất: ${tpl.fmtMoney(giaBanCoVat)}` : "";
+        }
         tr.querySelector(".line-total-cell").textContent =
           item.sl === 0 || lineTotal === 0 ? "-" : tpl.fmtMoney(lineTotal);
       }

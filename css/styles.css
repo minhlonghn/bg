@@ -3309,6 +3309,73 @@ details.terms-details[open] .terms-summary {
   gap: 7px;
 }
 
+.wb-vat-merge-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 13px;
+  border-radius: var(--radius-capsule);
+  border: 1px solid var(--input-border);
+  background: var(--bg-surface);
+  color: var(--label-primary);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+  transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out), color 160ms var(--ease-out);
+}
+
+.wb-vat-merge-pill:hover {
+  background: var(--d-raised, #ECECEF);
+  border-color: var(--input-border-hover);
+}
+
+.wb-vat-merge-pill input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: currentColor;
+  cursor: pointer;
+}
+
+.wb-vat-merge-pill:has(input:checked) {
+  background: var(--accent-btn);
+  border-color: var(--accent-btn);
+  color: #FFFFFF;
+}
+
+.wb-vat-merge-pill:has(input:checked) input[type="checkbox"] {
+  accent-color: #FFFFFF;
+}
+
+.cell-vat-preview {
+  margin-top: 2px;
+  padding-right: 6px;
+  text-align: right;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--signal-success);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.stat-vat-merged-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 5px;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--signal-success-bg);
+  color: var(--signal-success);
+  font-size: 11px;
+  font-weight: 600;
+  vertical-align: middle;
+}
+
 /* Compact Table Sub-Bar */
 .wb-table-subbar {
   display: flex;
