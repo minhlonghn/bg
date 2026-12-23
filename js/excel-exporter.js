@@ -311,10 +311,14 @@
       }
     }
 
+    const beneficiaryLabel =
+      typeof tpl.isCorporateBeneficiaryName === "function" && !tpl.isCorporateBeneficiaryName(tkTen)
+        ? "Chủ tài khoản"
+        : "Đơn vị thụ hưởng";
     const lines = [
       { text: "THÔNG TIN CHUYỂN KHOẢN:", font: { name: FONT_NAME, size: 8.5, bold: true, color: { argb: NAVY_HEX } } }
     ];
-    if (tkTen) lines.push({ text: `   • Đơn vị thụ hưởng: ${tkTen}`, font: { name: FONT_NAME, size: 8.5, bold: true, color: { argb: "FF0F172A" } } });
+    if (tkTen) lines.push({ text: `   • ${beneficiaryLabel}: ${tkTen}`, font: { name: FONT_NAME, size: 8.5, bold: true, color: { argb: "FF0F172A" } } });
     if (tkSo) lines.push({ text: `   • Số tài khoản: ${tkSo}`, font: { name: FONT_NAME, size: 8.5, bold: true, color: { argb: "FF0F172A" } } });
     if (qrImg && depAmt > 0) {
       lines.push({
@@ -914,8 +918,9 @@
     const ptttTitle = quote.ptttTitle != null ? quote.ptttTitle : "";
     const ptttLine1 = quote.ptttLine1 != null ? quote.ptttLine1 : (b2bDef.pttt_line1 || "");
     const ptttLine2 = quote.ptttLine2 != null ? quote.ptttLine2 : (b2bDef.pttt_line2 || "");
-    const tkTen = quote.tkTen != null ? quote.tkTen : "";
-    const tkSo = quote.tkSo != null ? quote.tkSo : "";
+    const { tkTen, tkSo } = typeof tpl.resolveEffectiveBankDisplay === "function"
+      ? tpl.resolveEffectiveBankDisplay(quote, s)
+      : { tkTen: quote.tkTen != null ? quote.tkTen : "", tkSo: quote.tkSo != null ? quote.tkSo : "" };
     const diaDiemGiaoHang = quote.diaDiemGiaoHang != null ? quote.diaDiemGiaoHang : "";
     const diaDanhKy = quote.diaDanhKy || b2bDef.dia_danh_ky || "Hà Nội";
     const validUntilText = tpl.formatDmy(quote.hieuLucDen);
@@ -1476,8 +1481,9 @@
     const ptttTitle = quote.ptttTitle != null ? quote.ptttTitle : s.pttt_title;
     const ptttLine1 = quote.ptttLine1 != null ? quote.ptttLine1 : s.pttt_line1;
     const ptttLine2 = quote.ptttLine2 != null ? quote.ptttLine2 : s.pttt_line2;
-    const tkTen = quote.tkTen != null ? quote.tkTen : s.tk_ten;
-    const tkSo = quote.tkSo != null ? quote.tkSo : s.tk_so;
+    const { tkTen, tkSo } = typeof tpl.resolveEffectiveBankDisplay === "function"
+      ? tpl.resolveEffectiveBankDisplay(quote, s)
+      : { tkTen: quote.tkTen != null ? quote.tkTen : s.tk_ten, tkSo: quote.tkSo != null ? quote.tkSo : s.tk_so };
     const diaDiemGiaoHang = quote.diaDiemGiaoHang != null ? quote.diaDiemGiaoHang : s.dia_diem_giao_hang;
     const diaDanhKy = quote.diaDanhKy != null ? quote.diaDanhKy : s.dia_danh_ky;
     const validUntilText = tpl.formatDmy(quote.hieuLucDen);

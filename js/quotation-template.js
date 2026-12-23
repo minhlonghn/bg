@@ -418,8 +418,42 @@
     return `<div class="term-line">${escapeHtml(lineInfo.text)}</div>`;
   }
 
+  function isCorporateBeneficiaryName(name) {
+    return /^(công\s+ty|cong\s+ty|chi\s+nhánh|chi\s+nhanh|tập\s+đoàn|tap\s+doan|doanh\s+nghiệp|doanh\s+nghiep)\b/i.test(
+      String(name || "").trim()
+    );
+  }
+
+  function resolveEffectiveBankDisplay(quote, settings) {
+    const q = quote || {};
+    const s = Object.assign({}, (window.APP_CONFIG && window.APP_CONFIG.DEFAULT_SETTINGS) || {}, settings || {});
+    const isB2b = q.quoteType === "b2b";
+    const hideVat = Boolean(q.hideVat);
+    const personalBank = window.APP_CONFIG && window.APP_CONFIG.HIDE_VAT_PERSONAL_BANK;
+    const corpPresets = (window.APP_CONFIG && window.APP_CONFIG.BANK_PRESETS) || [];
+
+    let tkTen = q.tkTen != null ? String(q.tkTen).trim() : (isB2b ? "" : String(s.tk_ten || "").trim());
+    let tkSo = q.tkSo != null ? String(q.tkSo).trim() : (isB2b ? "" : String(s.tk_so || "").trim());
+
+    if (hideVat && personalBank) {
+      const isDefaultCorp = corpPresets.some(
+        (p) =>
+          (p.accountNo && tkSo.includes(String(p.accountNo))) ||
+          (p.tkSo && tkSo.toLowerCase() === String(p.tkSo).trim().toLowerCase())
+      );
+      if ((!tkTen && !tkSo) || isDefaultCorp) {
+        tkTen = personalBank.tkTen;
+        tkSo = personalBank.tkSo;
+      }
+    }
+
+    return { tkTen, tkSo };
+  }
+
   function buildBankCalloutHtml(quote, tkTen, tkSo, paymentInfo) {
     if (!tkTen && !tkSo) return "";
+
+    const beneficiaryLabel = isCorporateBeneficiaryName(tkTen) ? "Đơn vị thụ hưởng" : "Chủ tài khoản";
 
     const vqr = window.VietQR;
     const bankInfo = vqr && typeof vqr.resolveBankInfo === "function"
@@ -453,7 +487,7 @@
       return `<div class="bank-callout has-qr">
           <div class="bank-info-col">
             <div class="terms-section-title">THÔNG TIN CHUYỂN KHOẢN:</div>
-            ${tkTen ? `<div>&bull; Đơn vị thụ hưởng: <strong>${escapeHtml(tkTen)}</strong></div>` : ""}
+            ${tkTen ? `<div>&bull; ${beneficiaryLabel}: <strong>${escapeHtml(tkTen)}</strong></div>` : ""}
             ${tkSo ? `<div>&bull; Số tài khoản: <strong>${escapeHtml(tkSo)}</strong></div>` : ""}
             ${depAmt > 0 ? `<div class="bank-deposit-amt">&bull; ${escapeHtml(depLabel)}: <strong>${fmtMoney(depAmt)} VNĐ</strong></div>` : ""}
             ${memoText ? `<div class="bank-memo">&bull; Nội dung CK: <code>${escapeHtml(memoText)}</code></div>` : ""}
@@ -471,7 +505,7 @@
 
     return `<div class="bank-callout">
           <div class="terms-section-title">THÔNG TIN CHUYỂN KHOẢN:</div>
-          ${tkTen ? `<div>&bull; Đơn vị thụ hưởng: <strong>${escapeHtml(tkTen)}</strong></div>` : ""}
+          ${tkTen ? `<div>&bull; ${beneficiaryLabel}: <strong>${escapeHtml(tkTen)}</strong></div>` : ""}
           ${tkSo ? `<div>&bull; Số tài khoản: <strong>${escapeHtml(tkSo)}</strong></div>` : ""}
         </div>`;
   }
@@ -1343,8 +1377,7 @@
     const ptttTitle = quote.ptttTitle != null ? quote.ptttTitle : "";
     const ptttLine1 = quote.ptttLine1 != null ? quote.ptttLine1 : (b2bDef.pttt_line1 || "");
     const ptttLine2 = quote.ptttLine2 != null ? quote.ptttLine2 : (b2bDef.pttt_line2 || "");
-    const tkTen = quote.tkTen != null ? quote.tkTen : "";
-    const tkSo = quote.tkSo != null ? quote.tkSo : "";
+    const { tkTen, tkSo } = resolveEffectiveBankDisplay(quote, s);
     const diaDiemGiaoHang = quote.diaDiemGiaoHang != null ? quote.diaDiemGiaoHang : "";
     const diaDanhKy = quote.diaDanhKy || b2bDef.dia_danh_ky || "Hà Nội";
     const paymentInfo = computePaymentBreakdown(quote, totals, ptttLine1, ptttLine2);
@@ -1758,8 +1791,7 @@
     const ptttTitle = quote.ptttTitle != null ? quote.ptttTitle : s.pttt_title;
     const ptttLine1 = quote.ptttLine1 != null ? quote.ptttLine1 : s.pttt_line1;
     const ptttLine2 = quote.ptttLine2 != null ? quote.ptttLine2 : s.pttt_line2;
-    const tkTen = quote.tkTen != null ? quote.tkTen : s.tk_ten;
-    const tkSo = quote.tkSo != null ? quote.tkSo : s.tk_so;
+    const { tkTen, tkSo } = resolveEffectiveBankDisplay(quote, s);
     const diaDiemGiaoHang = quote.diaDiemGiaoHang != null ? quote.diaDiemGiaoHang : s.dia_diem_giao_hang;
     const diaDanhKy = quote.diaDanhKy != null ? quote.diaDanhKy : s.dia_danh_ky;
     const paymentInfo = computePaymentBreakdown(quote, totals, ptttLine1, ptttLine2);
@@ -1961,6 +1993,8 @@
     numberToVietnameseWords,
     composeB2bProductName,
     sanitizeNotesForHiddenVat,
+    isCorporateBeneficiaryName,
+    resolveEffectiveBankDisplay,
     buildQuotationHTML,
     getImageUrl,
     fmtMoney,

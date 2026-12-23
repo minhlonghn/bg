@@ -152,6 +152,24 @@
     return list.find((b) => b.key === unit) || list[0] || null;
   }
 
+  function getEffectiveBankPreset(unit, hideVat) {
+    if (hideVat && cfg.HIDE_VAT_PERSONAL_BANK) {
+      return cfg.HIDE_VAT_PERSONAL_BANK;
+    }
+    return getBankPreset(unit);
+  }
+
+  function isCorporatePresetBankSo(tkSo) {
+    const s = String(tkSo || "").trim();
+    if (!s) return true;
+    const list = cfg.BANK_PRESETS || [];
+    return list.some(
+      (p) =>
+        (p.accountNo && s.includes(String(p.accountNo))) ||
+        (p.tkSo && s.toLowerCase() === String(p.tkSo).trim().toLowerCase())
+    );
+  }
+
   function calcGiaBan(giaLe, ck) {
     return Math.round((Number(giaLe) || 0) * (1 - (Number(ck) || 0) / 100));
   }
@@ -754,7 +772,10 @@
     const qrPanel = $("vietQrCard");
     if (!qrPanel || !vqr) return;
 
-    const bank = vqr.resolveBankInfo(state.quote.headerUnit, state.quote.tkTen, state.quote.tkSo);
+    const effBankDisplay = typeof tpl.resolveEffectiveBankDisplay === "function"
+      ? tpl.resolveEffectiveBankDisplay(state.quote, state.settings)
+      : { tkTen: state.quote.tkTen, tkSo: state.quote.tkSo };
+    const bank = vqr.resolveBankInfo(state.quote.headerUnit, effBankDisplay.tkTen, effBankDisplay.tkSo);
     if (!bank || !bank.bankBin || !bank.accountNo) {
       qrPanel.style.display = "none";
       return;
@@ -776,7 +797,7 @@
       <img class="vietqr-img" src="${qrUri}" alt="Mã thanh toán VietQR">
       <div class="row-main">
         <div class="row-name">${escapeHtml(bank.bankShortName)} · ${escapeHtml(bank.accountNo)}</div>
-        <div class="row-sub">${escapeHtml(state.quote.tkTen)}</div>
+        <div class="row-sub">${escapeHtml(effBankDisplay.tkTen)}</div>
         <div class="row-sub tabular" style="color:var(--ink-primary); font-weight:500; margin-top:4px;">${tpl.fmtMoney(totals.grandTotal)} ₫ · ${escapeHtml(memo)}</div>
       </div>`;
   }
@@ -1505,13 +1526,14 @@
     $("mSelUnit").addEventListener("change", (e) => {
       const unit = e.target.value;
       state.quote.headerUnit = unit;
-      const bank = getBankPreset(unit);
+      const bank = getEffectiveBankPreset(unit, state.quote.hideVat);
       if (bank) {
         state.quote.tkTen = bank.tkTen;
         state.quote.tkSo = bank.tkSo;
       }
       persistDraft();
       renderQuoteView();
+      if (state.activeTab === "preview") renderPreviewView();
     });
 
     $("mSelQuoteType").addEventListener("change", (e) => {
@@ -1546,13 +1568,18 @@
       } else if (!state.quote.hideVat && !curNote && state.quote.quoteType !== "b2b") {
         state.quote.ghiChu = `Giá trên đã bao gồm VAT (${state.quote.vatPercent || 8}%).`;
       }
+      const nextBank = getEffectiveBankPreset(state.quote.headerUnit, state.quote.hideVat);
+      if (nextBank) {
+        state.quote.tkTen = nextBank.tkTen;
+        state.quote.tkSo = nextBank.tkSo;
+      }
       persistDraft();
       renderQuoteView();
       if (state.activeTab === "preview") renderPreviewView();
       showToast(
         state.quote.hideVat
-          ? `Đã bật: Ẩn VAT & tự cộng VAT (${state.quote.vatPercent}%) vào giá`
-          : "Đã tắt ẩn VAT (hiển thị tách dòng VAT)"
+          ? `Đã bật Gộp & ẩn VAT — STK: NGUYEN DUC ANH (VPBank 10082008)`
+          : "Đã tắt Gộp & ẩn VAT — khôi phục STK đơn vị"
       );
     };
 
@@ -1809,6 +1836,13 @@
     }
     sessionStorage.setItem("ml_mobile_session_active", "1");
     state.quote = initialQuote || createEmptyQuote();
+    if (state.quote && state.quote.hideVat && isCorporatePresetBankSo(state.quote.tkSo)) {
+      const pBank = getEffectiveBankPreset(state.quote.headerUnit, true);
+      if (pBank) {
+        state.quote.tkTen = pBank.tkTen;
+        state.quote.tkSo = pBank.tkSo;
+      }
+    }
 
     // Load cached history immediately
     try {

@@ -16,7 +16,7 @@
       bin: "970432",
       code: "VPB",
       shortName: "VPBank",
-      patterns: ["vpbank", "viet nam thinh vuong", "vpb"]
+      patterns: ["vpbank", "vp bank", "viet nam thinh vuong", "vpb"]
     },
     {
       bin: "970407",
@@ -167,7 +167,9 @@
     const accountNo = accMatch ? accMatch[1] : "";
     if (!accountNo) return null;
 
-    const presets = (window.APP_CONFIG && window.APP_CONFIG.BANK_PRESETS) || [];
+    const basePresets = (window.APP_CONFIG && window.APP_CONFIG.BANK_PRESETS) || [];
+    const personalPreset = window.APP_CONFIG && window.APP_CONFIG.HIDE_VAT_PERSONAL_BANK;
+    const presets = personalPreset ? basePresets.concat([personalPreset]) : basePresets;
     const byAcc = presets.find((p) => p.accountNo && String(p.accountNo).trim() === accountNo);
     if (byAcc && byAcc.bankBin) {
       return {

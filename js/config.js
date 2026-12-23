@@ -146,6 +146,16 @@ window.APP_CONFIG = {
       tkSo: "27105227 tại Ngân hàng TMCP Việt Nam Thịnh Vượng - Chi nhánh Ngô Quyền."
     }
   ],
+  HIDE_VAT_PERSONAL_BANK: {
+    key: "personal_hide_vat",
+    label: "Nguyễn Đức Anh (VPBank)",
+    bankBin: "970432",
+    bankCode: "VPB",
+    bankShortName: "VPBank",
+    accountNo: "10082008",
+    tkTen: "NGUYEN DUC ANH",
+    tkSo: "10082008 tại Ngân hàng TMCP Việt Nam Thịnh Vượng (VPBank)"
+  },
   COMPANY_LEGAL_PROFILES: {
     maingocanh: {
       key: "maingocanh",

@@ -280,6 +280,36 @@
     return list.find((b) => b.key === unitKey) || list[0] || null;
   }
 
+  function getEffectiveBankPreset(headerUnit, hideVat) {
+    if (hideVat && cfg.HIDE_VAT_PERSONAL_BANK) {
+      return cfg.HIDE_VAT_PERSONAL_BANK;
+    }
+    return getBankPresetForHeader(headerUnit);
+  }
+
+  function isCorporatePresetBankSo(tkSo) {
+    const s = String(tkSo || "").trim();
+    if (!s) return true;
+    const list = Array.isArray(cfg.BANK_PRESETS) ? cfg.BANK_PRESETS : [];
+    return list.some(
+      (p) =>
+        (p.accountNo && s.includes(String(p.accountNo))) ||
+        (p.tkSo && s.toLowerCase() === String(p.tkSo).trim().toLowerCase())
+    );
+  }
+
+  function isPersonalHideVatBank(tkTen, tkSo) {
+    const p = cfg.HIDE_VAT_PERSONAL_BANK;
+    if (!p) return false;
+    const s = String(tkSo || "").trim();
+    const t = String(tkTen || "").trim();
+    if (!s && !t) return true;
+    return (
+      (p.accountNo && s.includes(String(p.accountNo))) ||
+      (p.tkTen && t.toUpperCase() === String(p.tkTen).trim().toUpperCase())
+    );
+  }
+
   function createEmptyQuote(settings, quoteType = "standard", headerUnit = "minhlong") {
     const s = settings || state.settings;
     const isB2b = quoteType === "b2b";
@@ -522,6 +552,13 @@
       btn.setAttribute("aria-checked", active ? "true" : "false");
     });
 
+    const bankHint = document.querySelector(".bank-sync-hint");
+    if (bankHint) {
+      bankHint.textContent = q.hideVat
+        ? "STK cá nhân (Gộp & ẩn VAT)"
+        : "STK tự động theo Đơn vị";
+    }
+
     const thead = $("itemsThead");
     if (thead) {
       const stdTotalLabel = q.hideVat ? "Thành tiền (+VAT)" : "Thành tiền";
@@ -593,7 +630,7 @@
         q.diaDanhKy = b2bDef.dia_danh_ky || "Hà Nội";
       }
       if (!q.tkTen && !q.tkSo) {
-        const bankMatch = getBankPresetForHeader(q.headerUnit);
+        const bankMatch = getEffectiveBankPreset(q.headerUnit, q.hideVat);
         if (bankMatch) {
           q.tkTen = bankMatch.tkTen || "";
           q.tkSo = bankMatch.tkSo || "";
@@ -621,7 +658,7 @@
         q.ptttLine2 = s.pttt_line2 || "";
       }
       if (!q.tkTen && !q.tkSo) {
-        const bankMatch = getBankPresetForHeader(q.headerUnit);
+        const bankMatch = getEffectiveBankPreset(q.headerUnit, q.hideVat);
         q.tkTen = (bankMatch && bankMatch.tkTen) || s.tk_ten || "";
         q.tkSo = (bankMatch && bankMatch.tkSo) || s.tk_so || "";
       }
@@ -641,7 +678,7 @@
     const target = String(nextUnit || "minhlong").trim();
     if ((q.headerUnit || "minhlong") === target) return;
 
-    const nextBank = getBankPresetForHeader(target);
+    const nextBank = getEffectiveBankPreset(target, q.hideVat);
     q.headerUnit = target;
     if (nextBank) {
       q.tkTen = nextBank.tkTen;
@@ -651,7 +688,11 @@
     fillFormFromQuote();
     renderTotalsAndPreview(true);
     const preset = (cfg.HEADER_PRESETS || []).find((h) => h.key === target);
-    showToast(`Đã chuyển Header sang "${preset ? preset.label : target}" & cập nhật STK`);
+    showToast(
+      q.hideVat
+        ? `Đã chuyển Header sang "${preset ? preset.label : target}" (giữ STK cá nhân vì đang Gộp & ẩn VAT)`
+        : `Đã chuyển Header sang "${preset ? preset.label : target}" & cập nhật STK`
+    );
   }
 
   function syncCustomerContractInfoBadge() {
@@ -1823,11 +1864,15 @@
       if (state.quote && /^tp\.?\s*hà nội$/i.test(String(state.quote.diaDanhKy || "").trim())) {
         state.quote.diaDanhKy = "Hà Nội";
       }
-      if (state.quote && !String(state.quote.tkTen || "").trim() && !String(state.quote.tkSo || "").trim()) {
-        const draftBank = getBankPresetForHeader(state.quote.headerUnit);
-        if (draftBank) {
-          state.quote.tkTen = draftBank.tkTen || "";
-          state.quote.tkSo = draftBank.tkSo || "";
+      if (state.quote) {
+        const emptyBank = !String(state.quote.tkTen || "").trim() && !String(state.quote.tkSo || "").trim();
+        const needsPersonalSync = state.quote.hideVat && isCorporatePresetBankSo(state.quote.tkSo);
+        if (emptyBank || needsPersonalSync) {
+          const draftBank = getEffectiveBankPreset(state.quote.headerUnit, state.quote.hideVat);
+          if (draftBank) {
+            state.quote.tkTen = draftBank.tkTen || "";
+            state.quote.tkSo = draftBank.tkSo || "";
+          }
         }
       }
       const matchedExisting = state.quotes.find((x) => x.id === state.quote.id);
@@ -2100,13 +2145,26 @@
           $("fGhiChu").value = `Giá trên đã bao gồm VAT (${vatPct}%).`;
         }
       }
+      if ($("fTkTen") && $("fTkSo")) {
+        if (checked && cfg.HIDE_VAT_PERSONAL_BANK) {
+          $("fTkTen").value = cfg.HIDE_VAT_PERSONAL_BANK.tkTen;
+          $("fTkSo").value = cfg.HIDE_VAT_PERSONAL_BANK.tkSo;
+        } else if (!checked && isPersonalHideVatBank($("fTkTen").value, $("fTkSo").value)) {
+          const unitBank = getBankPresetForHeader(state.quote.headerUnit);
+          if (unitBank) {
+            $("fTkTen").value = unitBank.tkTen;
+            $("fTkSo").value = unitBank.tkSo;
+          }
+        }
+      }
       readFormIntoQuote();
+      syncQuoteTypeUi();
       renderItemsTable();
       renderTotalsAndPreview(true);
       showToast(
         checked
-          ? `Đã bật: Ẩn VAT & tự cộng gộp VAT (${state.quote.vatPercent}%) vào đơn giá`
-          : "Đã tắt ẩn VAT (hiển thị tách dòng VAT như mặc định)",
+          ? `Đã bật Gộp & ẩn VAT (${state.quote.vatPercent}%) — chuyển STK sang NGUYEN DUC ANH (VPBank 10082008)`
+          : "Đã tắt Gộp & ẩn VAT — khôi phục STK đơn vị & dòng thuế VAT",
         "success"
       );
     };
