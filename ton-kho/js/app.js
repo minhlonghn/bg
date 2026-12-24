@@ -4,6 +4,7 @@
   const cfg = window.INVENTORY_CONFIG;
   const parser = window.InventoryXlsxParser;
   const sync = window.SheetsSync;
+  const smartSearch = window.InventorySmartSearch;
 
   const PLACEHOLDER_SVG =
     "data:image/svg+xml;utf8," +
@@ -37,7 +38,15 @@
     isSyncing: false,
     priceMap: new Map(),
     priceZeroMap: new Map(),
-    vatRate: 8
+    vatRate: 8,
+    smart: {
+      metric: "TT", // "TT" | "TA"
+      scope: "HN", // "HN" | "NM" | "ALL"
+      minQtyRaw: "",
+      vatMode: "inc", // "inc" (+VAT) | "exc" (Chưa VAT)
+      priceMinRaw: "",
+      priceMaxRaw: ""
+    }
   };
 
   const els = {};
@@ -76,6 +85,14 @@
       "metricTotalSkus",
       "ledgerSection",
       "searchInput",
+      "btnToggleSmartFilter",
+      "smartToggleLabel",
+      "smartFilterTray",
+      "smartMinQtyInput",
+      "smartPriceMinInput",
+      "smartPriceMaxInput",
+      "btnResetSmartFilter",
+      "smartActiveStrip",
       "btnToggleMultiCode",
       "multiCodeTray",
       "multiCodeInput",
@@ -795,16 +812,161 @@
       "Tồn ảo > 0: " + fmtNum(virtualPosSkus) + " / " + fmtNum(state.combinedItems.length) + " mã";
   }
 
+  function getItemEffectivePrice(msp) {
+    const pInfo = getProductPriceInfo(msp);
+    return state.smart.vatMode === "exc" ? pInfo.giaChuaVat : pInfo.giaCoVat;
+  }
+
+  function getUiStockRule() {
+    const raw = String(state.smart.minQtyRaw == null ? "" : state.smart.minQtyRaw).trim();
+    if (!raw) return null;
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n < 0) return null;
+    return {
+      scope: state.smart.scope || "HN",
+      metric: state.smart.metric || "TT",
+      op: ">=",
+      qty: n,
+      source: "ui"
+    };
+  }
+
+  function syncSmartPresetHighlights(uiStockRule, uiPriceRule) {
+    document.querySelectorAll("[data-smart-metric]").forEach((btn) => {
+      btn.classList.toggle("active", btn.getAttribute("data-smart-metric") === state.smart.metric);
+    });
+    document.querySelectorAll("[data-smart-scope]").forEach((btn) => {
+      btn.classList.toggle("active", btn.getAttribute("data-smart-scope") === state.smart.scope);
+    });
+    document.querySelectorAll("[data-smart-vat]").forEach((btn) => {
+      btn.classList.toggle("active", btn.getAttribute("data-smart-vat") === state.smart.vatMode);
+    });
+    document.querySelectorAll("[data-smart-qty]").forEach((chip) => {
+      const q = Number(chip.getAttribute("data-smart-qty"));
+      chip.classList.toggle("active", Boolean(uiStockRule && uiStockRule.qty === q));
+    });
+    const curMinRaw = String(state.smart.priceMinRaw || "").trim().toLowerCase();
+    const curMaxRaw = String(state.smart.priceMaxRaw || "").trim().toLowerCase();
+    document.querySelectorAll("[data-price-min]").forEach((chip) => {
+      const cMin = (chip.getAttribute("data-price-min") || "").toLowerCase();
+      const cMax = (chip.getAttribute("data-price-max") || "").toLowerCase();
+      chip.classList.toggle("active", Boolean(uiPriceRule && curMinRaw === cMin && curMaxRaw === cMax));
+    });
+
+    const hasAnyUiSmart = Boolean(uiStockRule || uiPriceRule);
+    if (els.btnResetSmartFilter) {
+      els.btnResetSmartFilter.hidden = !hasAnyUiSmart;
+    }
+  }
+
+  function renderSmartActiveStrip(uiStockRule, uiPriceRule, parsedQuery) {
+    if (!els.smartActiveStrip) return;
+    const vatLabel = state.smart.vatMode === "exc" ? "Chưa VAT" : "+VAT";
+    const pills = [];
+
+    if (uiStockRule) {
+      pills.push({
+        label: smartSearch.formatStockRuleLabel(uiStockRule),
+        action: "clear-ui-stock",
+        isNlp: false
+      });
+    }
+    if (uiPriceRule) {
+      pills.push({
+        label: smartSearch.formatPriceRuleLabel(uiPriceRule, vatLabel),
+        action: "clear-ui-price",
+        isNlp: false
+      });
+    }
+    if (parsedQuery && parsedQuery.hasSmartClauses) {
+      parsedQuery.stockRules.forEach((r) => {
+        pills.push({
+          label: "Từ ô tìm: " + smartSearch.formatStockRuleLabel(r),
+          action: "clear-search",
+          isNlp: true
+        });
+      });
+      if (parsedQuery.priceRule) {
+        pills.push({
+          label: "Từ ô tìm: " + smartSearch.formatPriceRuleLabel(parsedQuery.priceRule, vatLabel),
+          action: "clear-search",
+          isNlp: true
+        });
+      }
+      if (parsedQuery.textQuery) {
+        pills.push({
+          label: 'Từ khóa: "' + parsedQuery.textQuery + '"',
+          action: null,
+          isNlp: true
+        });
+      }
+    }
+
+    const activeRuleCount =
+      (uiStockRule ? 1 : 0) +
+      (uiPriceRule ? 1 : 0) +
+      (parsedQuery ? parsedQuery.stockRules.length + (parsedQuery.priceRule ? 1 : 0) : 0);
+
+    if (els.smartToggleLabel) {
+      els.smartToggleLabel.textContent =
+        activeRuleCount > 0 ? "Tìm thông minh (" + activeRuleCount + ")" : "Tìm thông minh";
+    }
+    if (els.btnToggleSmartFilter) {
+      els.btnToggleSmartFilter.classList.toggle(
+        "is-active",
+        !els.smartFilterTray.hidden || activeRuleCount > 0
+      );
+    }
+
+    if (!pills.length) {
+      els.smartActiveStrip.hidden = true;
+      els.smartActiveStrip.innerHTML = "";
+      return;
+    }
+
+    els.smartActiveStrip.hidden = false;
+    els.smartActiveStrip.innerHTML =
+      '<span class="smart-active-label">Đang lọc thông minh:</span>' +
+      pills
+        .map(
+          (p) =>
+            '<span class="smart-active-pill' +
+            (p.isNlp ? " is-nlp" : "") +
+            '">' +
+            escapeHtml(p.label) +
+            (p.action
+              ? '<button type="button" class="smart-pill-remove" data-smart-clear="' +
+                escapeHtml(p.action) +
+                '" aria-label="Bỏ điều kiện">&times;</button>'
+              : "") +
+            "</span>"
+        )
+        .join("") +
+      '<button type="button" class="smart-clear-all-link" data-smart-clear="clear-all">Xóa tất cả lọc</button>';
+  }
+
   function applyFiltersAndRender(resetPage) {
     if (resetPage) state.page = 1;
     if (state.view === "batch") return;
 
     const rawSearch = els.searchInput.value || "";
+    const parsedQuery = smartSearch
+      ? smartSearch.parseSmartQuery(rawSearch, state.smart.metric)
+      : { textQuery: rawSearch, stockRules: [], priceRule: null, hasSmartClauses: false };
+
     // Hỗ trợ gõ nhiều mã cách nhau bởi dấu phẩy hoặc chấm phẩy ngay trong ô tìm kiếm
-    const orSearchGroups = rawSearch
+    const orSearchGroups = (parsedQuery.textQuery || "")
       .split(/[,;]+/)
       .map((seg) => parser.foldVi(seg).split(" ").filter(Boolean))
       .filter((tokens) => tokens.length > 0);
+
+    const uiStockRule = getUiStockRule();
+    const uiPriceRule = smartSearch
+      ? smartSearch.resolveUiPriceFilter(state.smart.priceMinRaw, state.smart.priceMaxRaw)
+      : null;
+
+    syncSmartPresetHighlights(uiStockRule, uiPriceRule);
+    renderSmartActiveStrip(uiStockRule, uiPriceRule, parsedQuery);
 
     const whFilter = els.warehouseFilter.value;
     const stockState = els.stockStateFilter.value;
@@ -814,7 +976,19 @@
     if (state.view === "hn") source = state.hnItems;
     else if (state.view === "nm") source = state.nmItems;
 
-    const isLookupActive = orSearchGroups.length > 0 || state.multiCodeActive || state.showAllList;
+    const hasSmartOrDropdownFilter =
+      Boolean(uiStockRule) ||
+      Boolean(uiPriceRule) ||
+      Boolean(parsedQuery.hasSmartClauses) ||
+      whFilter !== "ALL" ||
+      stockState !== "ALL";
+
+    const isLookupActive =
+      orSearchGroups.length > 0 ||
+      hasSmartOrDropdownFilter ||
+      state.multiCodeActive ||
+      state.showAllList;
+
     if (!isLookupActive) {
       state.filteredList = [];
       const titles = {
@@ -824,7 +998,7 @@
       };
       els.ledgerHeading.textContent = titles[state.view] || titles.combined;
       els.resultCountText.textContent = source.length
-        ? "Nhập mã để tra cứu · " + fmtNum(source.length) + " mã"
+        ? "Nhập mã hoặc điều kiện lọc · " + fmtNum(source.length) + " mã"
         : "Chưa có dữ liệu tồn kho";
       els.ledgerTableWrap.hidden = true;
       if (els.inventoryMobileCards) els.inventoryMobileCards.hidden = true;
@@ -834,12 +1008,12 @@
         els.searchIdleState.hidden = false;
         if (els.searchIdleTitle) {
           els.searchIdleTitle.textContent = source.length
-            ? "Nhập mã SP hoặc tên sản phẩm để tra tồn kho"
+            ? "Nhập mã, tên SP hoặc chọn điều kiện Tồn kho & Khoảng giá phía trên"
             : "Chưa có dữ liệu tồn kho trên máy";
         }
         if (els.searchIdleHint) {
           els.searchIdleHint.innerHTML = source.length
-            ? 'Gõ mã sản phẩm, tên hoặc bộ/hoa văn vào ô tìm kiếm phía trên (hỗ trợ nhiều mã cách nhau bởi dấu phẩy <code>,</code> hoặc bấm <strong>Dán nhiều mã</strong>).'
+            ? 'Gõ trực tiếp câu tìm thông minh (VD: <code>bộ trà tồn ảo hn >= 50 giá khoảng 500k</code>) hoặc chọn mức tồn &amp; khoảng giá ở thanh <strong>Tìm thông minh</strong>.'
             : "Tải file Excel tồn kho hoặc kiểm tra kết nối Google Sheets ở nút <strong>Sheet Tồn kho</strong> phía trên.";
         }
         if (els.btnShowAllStock) {
@@ -853,6 +1027,16 @@
     if (els.searchIdleState) els.searchIdleState.hidden = true;
     els.ledgerTableWrap.hidden = false;
     if (els.inventoryMobileCards) els.inventoryMobileCards.hidden = false;
+
+    const allStockRules = [];
+    if (uiStockRule) allStockRules.push(uiStockRule);
+    for (let r = 0; r < parsedQuery.stockRules.length; r++) {
+      allStockRules.push(parsedQuery.stockRules[r]);
+    }
+
+    const allPriceRules = [];
+    if (uiPriceRule) allPriceRules.push(uiPriceRule);
+    if (parsedQuery.priceRule) allPriceRules.push(parsedQuery.priceRule);
 
     const out = [];
     for (let i = 0; i < source.length; i++) {
@@ -884,6 +1068,32 @@
           }
         }
         if (!anyGroupMatched) continue;
+      }
+
+      if (allStockRules.length > 0 && smartSearch) {
+        const comb = state.view === "combined" ? item : state.combinedMap.get(item.key);
+        let stockMatched = true;
+        for (let sr = 0; sr < allStockRules.length; sr++) {
+          const rule = allStockRules[sr];
+          const val = smartSearch.getStockValueForRule(comb, item, state.view, whFilter, rule);
+          if (!smartSearch.matchesStockRule(val, rule)) {
+            stockMatched = false;
+            break;
+          }
+        }
+        if (!stockMatched) continue;
+      }
+
+      if (allPriceRules.length > 0 && smartSearch) {
+        const effPrice = getItemEffectivePrice(item.msp);
+        let priceMatched = true;
+        for (let pr = 0; pr < allPriceRules.length; pr++) {
+          if (!smartSearch.matchesPriceRule(effPrice, allPriceRules[pr])) {
+            priceMatched = false;
+            break;
+          }
+        }
+        if (!priceMatched) continue;
       }
 
       if (state.view === "combined") {
@@ -919,14 +1129,31 @@
       }
       if (sortBy === "MSP_ASC") return a.msp.localeCompare(b.msp, "vi");
       if (sortBy === "NAME_ASC") return (a.ten || "").localeCompare(b.ten || "", "vi");
+      if (sortBy === "PRICE_ASC") {
+        const pa = getItemEffectivePrice(a.msp);
+        const pb = getItemEffectivePrice(b.msp);
+        if (pa <= 0 && pb <= 0) return a.msp.localeCompare(b.msp, "vi");
+        if (pa <= 0) return 1;
+        if (pb <= 0) return -1;
+        return pa - pb || a.msp.localeCompare(b.msp, "vi");
+      }
+      if (sortBy === "PRICE_DESC") {
+        const pa = getItemEffectivePrice(a.msp);
+        const pb = getItemEffectivePrice(b.msp);
+        return pb - pa || a.msp.localeCompare(b.msp, "vi");
+      }
 
       if (state.view === "combined") {
         if (sortBy === "HN_TT_DESC") return b.hnTT - a.hnTT || b.totalTT - a.totalTT;
+        if (sortBy === "HN_TA_DESC") return b.hnTA - a.hnTA || b.totalTA - a.totalTA;
         if (sortBy === "NM_TT_DESC") return b.nmTT - a.nmTT || b.totalTT - a.totalTT;
+        if (sortBy === "NM_TA_DESC") return b.nmTA - a.nmTA || b.totalTA - a.totalTA;
         if (sortBy === "TA_DESC") return b.totalTA - a.totalTA || b.totalTT - a.totalTT;
         return b.totalTT - a.totalTT || b.totalTA - a.totalTA;
       }
-      if (sortBy === "TA_DESC") return b.ta - a.ta || b.tt - a.tt;
+      if (sortBy === "HN_TA_DESC" || sortBy === "NM_TA_DESC" || sortBy === "TA_DESC") {
+        return b.ta - a.ta || b.tt - a.tt;
+      }
       return b.tt - a.tt || b.ta - a.ta;
     });
 
@@ -943,6 +1170,9 @@
     els.ledgerHeading.textContent = titles[state.view] || titles.combined;
     els.resultCountText.textContent = fmtNum(state.filteredList.length) + " kết quả";
 
+    const priceHeaderLabel = state.smart.vatMode === "exc" ? "Giá (-VAT)" : "Giá (+VAT)";
+    const priceBadgeSuffix = state.smart.vatMode === "exc" ? " đ (-VAT)" : " đ (+VAT)";
+
     if (state.view === "combined") {
       els.inventoryTableHead.innerHTML =
         "<tr>" +
@@ -950,7 +1180,7 @@
         "<th>Tên sản phẩm</th>" +
         "<th>Bộ / Hoa văn</th>" +
         "<th>ĐVT</th>" +
-        '<th class="num">Giá (+VAT)</th>' +
+        '<th class="num">' + priceHeaderLabel + "</th>" +
         '<th class="num">HN · Tồn thực</th>' +
         '<th class="num">HN · Tồn ảo</th>' +
         '<th class="num">NM · Tồn thực</th>' +
@@ -966,7 +1196,7 @@
         "<th>Kho</th>" +
         "<th>CL</th>" +
         "<th>ĐVT</th>" +
-        '<th class="num">Giá (+VAT)</th>' +
+        '<th class="num">' + priceHeaderLabel + "</th>" +
         '<th class="num">Tồn thực (TT)</th>' +
         '<th class="num">Tồn ảo (TA)</th>' +
         "<th>Dòng SP</th>" +
@@ -980,7 +1210,7 @@
         "<th>Bộ / Hoa văn</th>" +
         "<th>Mã kho nhà máy</th>" +
         "<th>CL</th>" +
-        '<th class="num">Giá (+VAT)</th>' +
+        '<th class="num">' + priceHeaderLabel + "</th>" +
         '<th class="num">Tồn thực (Cột G)</th>' +
         '<th class="num">Tồn ảo (Cột H)</th>' +
         '<th class="num">Lệch (TT - TA)</th>' +
@@ -1012,10 +1242,10 @@
     for (let i = 0; i < slice.length; i++) {
       const it = slice[i];
       const boHv = [it.bo, it.hoaVan].filter(Boolean).join(" · ") || "-";
-      const pInfo = getProductPriceInfo(it.msp);
-      const priceStr = fmtMoney(pInfo.giaCoVat);
-      const priceBadge = pInfo.giaCoVat > 0
-        ? '<span class="stock-card-price">' + escapeHtml(priceStr) + " đ (+VAT)</span>"
+      const shownPrice = getItemEffectivePrice(it.msp);
+      const priceStr = fmtMoney(shownPrice);
+      const priceBadge = shownPrice > 0
+        ? '<span class="stock-card-price">' + escapeHtml(priceStr) + priceBadgeSuffix + "</span>"
         : "";
 
       if (state.view === "combined") {
@@ -2016,6 +2246,7 @@
       return;
     }
     const dateTag = (state.snapshot && state.snapshot.meta && state.snapshot.meta.ngayTonKho) || "ton-kho";
+    const csvPriceHeader = state.smart.vatMode === "exc" ? "Giá (-VAT)" : "Giá (+VAT)";
 
     if (state.view === "combined") {
       const headers = [
@@ -2024,7 +2255,7 @@
         "Bộ",
         "Hoa Văn",
         "ĐVT",
-        "Giá (+VAT)",
+        csvPriceHeader,
         "HN Tồn Thực (TT)",
         "HN Tồn Ảo (TA)",
         "NM Tồn Thực (TT)",
@@ -2038,7 +2269,7 @@
         it.bo,
         it.hoaVan,
         it.dvt,
-        getProductPriceInfo(it.msp).giaCoVat || "",
+        getItemEffectivePrice(it.msp) || "",
         it.hnTT,
         it.hnTA,
         it.nmTT,
@@ -2048,7 +2279,7 @@
       ]);
       downloadCsvFile("ton-kho-gop-" + dateTag + ".csv", headers, rows);
     } else if (state.view === "hn") {
-      const headers = ["Mã Sản Phẩm", "Tên Sản Phẩm", "Bộ", "Hoa Văn", "Kho", "CL", "ĐVT", "Giá (+VAT)", "Tồn Thực (TT)", "Tồn Ảo (TA)", "Dòng SP", "ĐH Giữ Tồn"];
+      const headers = ["Mã Sản Phẩm", "Tên Sản Phẩm", "Bộ", "Hoa Văn", "Kho", "CL", "ĐVT", csvPriceHeader, "Tồn Thực (TT)", "Tồn Ảo (TA)", "Dòng SP", "ĐH Giữ Tồn"];
       const rows = state.filteredList.map((it) => [
         it.msp,
         it.ten,
@@ -2057,7 +2288,7 @@
         it.kho,
         it.cl,
         it.dvt,
-        getProductPriceInfo(it.msp).giaCoVat || "",
+        getItemEffectivePrice(it.msp) || "",
         it.tt,
         it.ta,
         it.dongSp,
@@ -2065,7 +2296,7 @@
       ]);
       downloadCsvFile("ton-kho-ha-noi-" + dateTag + ".csv", headers, rows);
     } else {
-      const headers = ["Mã Sản Phẩm", "Tên Sản Phẩm", "Bộ", "Hoa Văn", "Kho Nhà Máy", "CL", "Giá (+VAT)", "Tồn Thực (Cột G)", "Tồn Ảo (Cột H)"];
+      const headers = ["Mã Sản Phẩm", "Tên Sản Phẩm", "Bộ", "Hoa Văn", "Kho Nhà Máy", "CL", csvPriceHeader, "Tồn Thực (Cột G)", "Tồn Ảo (Cột H)"];
       const rows = state.filteredList.map((it) => [
         it.msp,
         it.ten,
@@ -2073,7 +2304,7 @@
         it.hoaVan,
         it.kho,
         it.cl,
-        getProductPriceInfo(it.msp).giaCoVat || "",
+        getItemEffectivePrice(it.msp) || "",
         it.tt,
         it.ta
       ]);
@@ -2151,6 +2382,11 @@
       els.ledgerSection.hidden = true;
       els.batchSection.hidden = false;
       return;
+    }
+
+    if (!String(state.smart.minQtyRaw || "").trim()) {
+      if (newView === "hn") state.smart.scope = "HN";
+      else if (newView === "nm") state.smart.scope = "NM";
     }
 
     els.batchSection.hidden = true;
@@ -2260,6 +2496,130 @@
         showToast("Đã nhận " + fmtNum(preview.requested.length) + " mã dán từ Excel.");
       }
     });
+
+    // Bật / tắt khay Tìm kiếm & Lọc thông minh
+    if (els.btnToggleSmartFilter && els.smartFilterTray) {
+      els.btnToggleSmartFilter.addEventListener("click", () => {
+        const willShow = els.smartFilterTray.hidden;
+        els.smartFilterTray.hidden = !willShow;
+        els.btnToggleSmartFilter.setAttribute("aria-expanded", willShow ? "true" : "false");
+        applyFiltersAndRender(false);
+      });
+    }
+
+    document.querySelectorAll("[data-smart-metric]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.smart.metric = btn.getAttribute("data-smart-metric") || "TT";
+        applyFiltersAndRender(true);
+      });
+    });
+
+    document.querySelectorAll("[data-smart-scope]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.smart.scope = btn.getAttribute("data-smart-scope") || "HN";
+        applyFiltersAndRender(true);
+      });
+    });
+
+    document.querySelectorAll("[data-smart-vat]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.smart.vatMode = btn.getAttribute("data-smart-vat") || "inc";
+        applyFiltersAndRender(true);
+      });
+    });
+
+    let smartInputTimer = null;
+    function scheduleSmartRender() {
+      if (smartInputTimer) clearTimeout(smartInputTimer);
+      smartInputTimer = setTimeout(() => applyFiltersAndRender(true), 110);
+    }
+
+    if (els.smartMinQtyInput) {
+      els.smartMinQtyInput.addEventListener("input", () => {
+        state.smart.minQtyRaw = els.smartMinQtyInput.value;
+        scheduleSmartRender();
+      });
+    }
+
+    if (els.smartPriceMinInput) {
+      els.smartPriceMinInput.addEventListener("input", () => {
+        state.smart.priceMinRaw = els.smartPriceMinInput.value;
+        scheduleSmartRender();
+      });
+    }
+
+    if (els.smartPriceMaxInput) {
+      els.smartPriceMaxInput.addEventListener("input", () => {
+        state.smart.priceMaxRaw = els.smartPriceMaxInput.value;
+        scheduleSmartRender();
+      });
+    }
+
+    document.querySelectorAll("[data-smart-qty]").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        const val = chip.getAttribute("data-smart-qty") || "";
+        const nextVal = String(state.smart.minQtyRaw).trim() === val ? "" : val;
+        state.smart.minQtyRaw = nextVal;
+        if (els.smartMinQtyInput) els.smartMinQtyInput.value = nextVal;
+        applyFiltersAndRender(true);
+      });
+    });
+
+    document.querySelectorAll("[data-price-min]").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        const pMin = chip.getAttribute("data-price-min") || "";
+        const pMax = chip.getAttribute("data-price-max") || "";
+        const isSame =
+          String(state.smart.priceMinRaw).trim().toLowerCase() === pMin.toLowerCase() &&
+          String(state.smart.priceMaxRaw).trim().toLowerCase() === pMax.toLowerCase();
+        state.smart.priceMinRaw = isSame ? "" : pMin;
+        state.smart.priceMaxRaw = isSame ? "" : pMax;
+        if (els.smartPriceMinInput) els.smartPriceMinInput.value = state.smart.priceMinRaw;
+        if (els.smartPriceMaxInput) els.smartPriceMaxInput.value = state.smart.priceMaxRaw;
+        applyFiltersAndRender(true);
+      });
+    });
+
+    function clearUiSmartInputs(clearStock, clearPrice) {
+      if (clearStock) {
+        state.smart.minQtyRaw = "";
+        if (els.smartMinQtyInput) els.smartMinQtyInput.value = "";
+      }
+      if (clearPrice) {
+        state.smart.priceMinRaw = "";
+        state.smart.priceMaxRaw = "";
+        if (els.smartPriceMinInput) els.smartPriceMinInput.value = "";
+        if (els.smartPriceMaxInput) els.smartPriceMaxInput.value = "";
+      }
+    }
+
+    if (els.btnResetSmartFilter) {
+      els.btnResetSmartFilter.addEventListener("click", () => {
+        clearUiSmartInputs(true, true);
+        applyFiltersAndRender(true);
+      });
+    }
+
+    if (els.smartActiveStrip) {
+      els.smartActiveStrip.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-smart-clear]");
+        if (!btn) return;
+        const action = btn.getAttribute("data-smart-clear");
+        if (action === "clear-ui-stock") {
+          clearUiSmartInputs(true, false);
+        } else if (action === "clear-ui-price") {
+          clearUiSmartInputs(false, true);
+        } else if (action === "clear-search") {
+          els.searchInput.value = "";
+        } else if (action === "clear-all") {
+          clearUiSmartInputs(true, true);
+          els.searchInput.value = "";
+          els.warehouseFilter.value = "ALL";
+          els.stockStateFilter.value = "ALL";
+        }
+        applyFiltersAndRender(true);
+      });
+    }
 
     // Bật / tắt khay dán nhiều mã từ Excel
     els.btnToggleMultiCode.addEventListener("click", () => {

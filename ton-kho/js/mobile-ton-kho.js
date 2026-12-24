@@ -4,6 +4,7 @@
   const cfg = window.INVENTORY_CONFIG;
   const parser = window.InventoryXlsxParser;
   const sync = window.SheetsSync;
+  const smartSearch = window.InventorySmartSearch;
 
   try {
     sessionStorage.removeItem("ml_prefer_desktop");
@@ -26,6 +27,19 @@
     zeroStrippedMap: new Map(),
     warehouseTotals: [],
     priceMap: new Map(),
+    priceZeroMap: new Map(),
+    vatRate: 8,
+    renderLimit: 50,
+    smart: {
+      panelOpen: false,
+      metric: "TT",
+      scope: "HN",
+      minQtyRaw: "",
+      vatMode: "inc",
+      priceMinRaw: "",
+      priceMaxRaw: "",
+      sortBy: "TT_DESC"
+    },
     pendingParsed: null,
     batchResults: [],
     selectedItem: null
@@ -88,12 +102,59 @@
 
   function initPriceMap() {
     state.priceMap = new Map();
-    const list = window.FALLBACK_PRODUCTS || [];
-    for (const p of list) {
-      if (p && p.msp) {
-        state.priceMap.set(String(p.msp).trim().toUpperCase(), p);
+    state.priceZeroMap = new Map();
+
+    let vatRate = 8;
+    try {
+      const settingsRaw = localStorage.getItem("ml_settings_cache_v1");
+      if (settingsRaw) {
+        const s = JSON.parse(settingsRaw);
+        const parsedVat = Number(s && s.vat_percent);
+        if (!Number.isNaN(parsedVat) && parsedVat >= 0 && parsedVat <= 30) {
+          vatRate = parsedVat;
+        }
       }
+    } catch {
+      // keep 8%
     }
+    state.vatRate = vatRate;
+
+    const indexList = (list) => {
+      if (!Array.isArray(list)) return;
+      for (const p of list) {
+        if (p && p.msp) {
+          const key = String(p.msp).trim().toUpperCase();
+          state.priceMap.set(key, p);
+          const stripped = key.replace(/^0+/, "");
+          if (stripped && !state.priceZeroMap.has(stripped)) {
+            state.priceZeroMap.set(stripped, p);
+          }
+        }
+      }
+    };
+
+    indexList(window.FALLBACK_PRODUCTS || []);
+    try {
+      const cachedRaw = localStorage.getItem("ml_products_cache_v1");
+      if (cachedRaw) indexList(JSON.parse(cachedRaw));
+    } catch {
+      // ignore
+    }
+  }
+
+  function lookupCatalogProduct(msp) {
+    const raw = String(msp || "").trim().toUpperCase();
+    if (!raw) return null;
+    if (state.priceMap.has(raw)) return state.priceMap.get(raw);
+    const stripped = raw.replace(/^0+/, "");
+    return stripped ? state.priceZeroMap.get(stripped) || null : null;
+  }
+
+  function getItemEffectivePrice(item) {
+    const base = Number(item && item.giaLe) || 0;
+    if (base <= 0) return 0;
+    if (state.smart.vatMode === "exc") return base;
+    return Math.round(base * (1 + (Number(state.vatRate) || 8) / 100));
   }
 
   function buildIndexFromSnapshot(snapshot) {
@@ -116,7 +177,7 @@
       const key = msp.toUpperCase();
       let c = state.combinedMap.get(key);
       if (!c) {
-        const cat = state.priceMap.get(key);
+        const cat = lookupCatalogProduct(key);
         c = {
           msp,
           key,
@@ -327,18 +388,125 @@
     renderWarehouseTraceSvg();
   }
 
-  function renderSearchResults() {
+  function getMobileUiStockRule() {
+    const raw = String(state.smart.minQtyRaw == null ? "" : state.smart.minQtyRaw).trim();
+    if (!raw) return null;
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n < 0) return null;
+    return {
+      scope: state.smart.scope || "HN",
+      metric: state.smart.metric || "TT",
+      op: ">=",
+      qty: n
+    };
+  }
+
+  function syncMobileSmartUi(uiStockRule, uiPriceRule, parsedQuery) {
+    document.querySelectorAll("[data-m-smart-metric]").forEach((b) => {
+      b.classList.toggle("active", b.getAttribute("data-m-smart-metric") === state.smart.metric);
+    });
+    document.querySelectorAll("[data-m-smart-scope]").forEach((b) => {
+      b.classList.toggle("active", b.getAttribute("data-m-smart-scope") === state.smart.scope);
+    });
+    document.querySelectorAll("[data-m-smart-vat]").forEach((b) => {
+      b.classList.toggle("active", b.getAttribute("data-m-smart-vat") === state.smart.vatMode);
+    });
+    document.querySelectorAll("[data-m-smart-qty]").forEach((c) => {
+      const q = Number(c.getAttribute("data-m-smart-qty"));
+      c.classList.toggle("active", Boolean(uiStockRule && uiStockRule.qty === q));
+    });
+    const curMin = String(state.smart.priceMinRaw || "").trim().toLowerCase();
+    const curMax = String(state.smart.priceMaxRaw || "").trim().toLowerCase();
+    document.querySelectorAll("[data-m-price-min]").forEach((c) => {
+      const cMin = (c.getAttribute("data-m-price-min") || "").toLowerCase();
+      const cMax = (c.getAttribute("data-m-price-max") || "").toLowerCase();
+      c.classList.toggle("active", Boolean(uiPriceRule && curMin === cMin && curMax === cMax));
+    });
+
+    const hasUiFilter = Boolean(uiStockRule || uiPriceRule);
+    const footer = $("mSmartFooter");
+    if (footer) footer.style.display = hasUiFilter ? "block" : "none";
+
+    const nlpCount = parsedQuery ? parsedQuery.stockRules.length + (parsedQuery.priceRule ? 1 : 0) : 0;
+    const totalActive = (uiStockRule ? 1 : 0) + (uiPriceRule ? 1 : 0) + nlpCount;
+    const trigger = $("btnInvSmartToggle");
+    if (trigger) {
+      trigger.textContent = totalActive > 0 ? `Lọc (${totalActive})` : "Lọc";
+      trigger.classList.toggle("is-active", state.smart.panelOpen || totalActive > 0);
+    }
+
+    const strip = $("mInvActiveSmartStrip");
+    if (!strip) return;
+    const vatLabel = state.smart.vatMode === "exc" ? "-VAT" : "+VAT";
+    const pills = [];
+    if (uiStockRule && smartSearch) {
+      pills.push({ label: smartSearch.formatStockRuleLabel(uiStockRule), clear: "stock" });
+    }
+    if (uiPriceRule && smartSearch) {
+      pills.push({ label: smartSearch.formatPriceRuleLabel(uiPriceRule, vatLabel), clear: "price" });
+    }
+    if (parsedQuery && parsedQuery.hasSmartClauses && smartSearch) {
+      for (const r of parsedQuery.stockRules) {
+        pills.push({ label: smartSearch.formatStockRuleLabel(r), clear: "search" });
+      }
+      if (parsedQuery.priceRule) {
+        pills.push({ label: smartSearch.formatPriceRuleLabel(parsedQuery.priceRule, vatLabel), clear: "search" });
+      }
+    }
+
+    if (!pills.length) {
+      strip.style.display = "none";
+      strip.innerHTML = "";
+      return;
+    }
+
+    strip.style.display = "flex";
+    strip.innerHTML = pills
+      .map(
+        (p) =>
+          `<span class="m-smart-pill tabular">${esc(p.label)}<button type="button" data-m-clear="${esc(p.clear)}" aria-label="Xóa">✕</button></span>`
+      )
+      .join("");
+  }
+
+  function renderSearchResults(resetLimit) {
+    if (resetLimit !== false) {
+      state.renderLimit = 50;
+    }
     const rawQ = ($("mInvSearch").value || "").trim();
     $("btnInvClearSearch").style.display = rawQ ? "inline-block" : "none";
 
-    const multiCodes = rawQ.includes(",") || rawQ.includes("\n") || rawQ.includes("\t")
+    const parsedQuery = smartSearch
+      ? smartSearch.parseSmartQuery(rawQ, state.smart.metric)
+      : { textQuery: rawQ, stockRules: [], priceRule: null, hasSmartClauses: false };
+
+    const uiStockRule = getMobileUiStockRule();
+    const uiPriceRule = smartSearch
+      ? smartSearch.resolveUiPriceFilter(state.smart.priceMinRaw, state.smart.priceMaxRaw)
+      : null;
+
+    syncMobileSmartUi(uiStockRule, uiPriceRule, parsedQuery);
+
+    const isMultiPaste =
+      !parsedQuery.hasSmartClauses &&
+      (rawQ.includes(",") || rawQ.includes("\n") || rawQ.includes("\t"));
+    const multiCodes = isMultiPaste
       ? rawQ.split(/[\s,;\t\r\n]+/).map((s) => s.trim().toUpperCase()).filter(Boolean)
       : null;
 
-    const qFold = foldVi(rawQ);
+    const effectiveText = parsedQuery.textQuery || "";
+    const qFold = foldVi(effectiveText);
     const tokens = qFold.split(/\s+/).filter(Boolean);
-    const qUpper = rawQ.toUpperCase();
+    const qUpper = effectiveText.toUpperCase();
     const scope = state.scope;
+
+    const allStockRules = [];
+    if (uiStockRule) allStockRules.push(uiStockRule);
+    for (const r of parsedQuery.stockRules) allStockRules.push(r);
+
+    const allPriceRules = [];
+    if (uiPriceRule) allPriceRules.push(uiPriceRule);
+    if (parsedQuery.priceRule) allPriceRules.push(parsedQuery.priceRule);
 
     let list = [];
     if (multiCodes && multiCodes.length > 1) {
@@ -356,12 +524,58 @@
           if (!c.warehouses.some((w) => w.kho === scope && (w.tt > 0 || w.ta > 0))) continue;
         }
 
+        if (allStockRules.length > 0 && smartSearch) {
+          let okStock = true;
+          for (const rule of allStockRules) {
+            const val = smartSearch.getStockValueForRule(c, c, "combined", "ALL", rule);
+            if (!smartSearch.matchesStockRule(val, rule)) {
+              okStock = false;
+              break;
+            }
+          }
+          if (!okStock) continue;
+        }
+
+        if (allPriceRules.length > 0 && smartSearch) {
+          const effPrice = getItemEffectivePrice(c);
+          let okPrice = true;
+          for (const pRule of allPriceRules) {
+            if (!smartSearch.matchesPriceRule(effPrice, pRule)) {
+              okPrice = false;
+              break;
+            }
+          }
+          if (!okPrice) continue;
+        }
+
         if (!tokens.length) {
           list.push(c);
         } else if (c.key === qUpper || c.key.startsWith(qUpper) || tokens.every((t) => c.blob.includes(t))) {
           list.push(c);
         }
       }
+
+      const sortBy = state.smart.sortBy || "TT_DESC";
+      list.sort((a, b) => {
+        if (sortBy === "MSP_ASC") return a.msp.localeCompare(b.msp, "vi");
+        if (sortBy === "TA_DESC") return b.totalTA - a.totalTA || b.totalTT - a.totalTT;
+        if (sortBy === "HN_TT_DESC") return b.hnTT - a.hnTT || b.totalTT - a.totalTT;
+        if (sortBy === "HN_TA_DESC") return b.hnTA - a.hnTA || b.totalTA - a.totalTA;
+        if (sortBy === "NM_TT_DESC") return b.nmTT - a.nmTT || b.totalTT - a.totalTT;
+        if (sortBy === "NM_TA_DESC") return b.nmTA - a.nmTA || b.totalTA - a.totalTA;
+        if (sortBy === "PRICE_ASC") {
+          const pa = getItemEffectivePrice(a);
+          const pb = getItemEffectivePrice(b);
+          if (pa <= 0 && pb <= 0) return a.msp.localeCompare(b.msp, "vi");
+          if (pa <= 0) return 1;
+          if (pb <= 0) return -1;
+          return pa - pb || a.msp.localeCompare(b.msp, "vi");
+        }
+        if (sortBy === "PRICE_DESC") {
+          return getItemEffectivePrice(b) - getItemEffectivePrice(a) || a.msp.localeCompare(b.msp, "vi");
+        }
+        return b.totalTT - a.totalTT || a.msp.localeCompare(b.msp, "vi");
+      });
     }
 
     $("invResultCount").textContent = `${fmtNum(list.length)} mã`;
@@ -378,19 +592,23 @@
     }
 
     const fallbackThumb = getFallbackThumb();
-    panel.innerHTML = list
-      .slice(0, 45)
+    const vatTag = state.smart.vatMode === "exc" ? "-VAT" : "+VAT";
+    const visibleSlice = list.slice(0, state.renderLimit);
+    const remaining = list.length - visibleSlice.length;
+
+    const rowsHtml = visibleSlice
       .map((c) => {
         const imgUrl = cfg.IMAGE_URL_TEMPLATE.replace("{MSP}", encodeURIComponent(c.msp));
         const statusCls = c.totalTT > 0 ? "status-tag-ok" : "status-tag-warn";
         const statusTxt = c.totalTT > 0 ? `Thực ${fmtNum(c.totalTT)}` : "Hết TT";
+        const effPrice = getItemEffectivePrice(c);
         return `
           <div class="item-row" data-inv-msp="${esc(c.key)}" style="cursor:pointer;">
             <div class="item-row-top">
               <img class="prod-thumb" src="${esc(imgUrl)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${fallbackThumb}';">
               <div class="row-main">
                 <div class="row-name">${esc(c.ten || c.msp)}</div>
-                <div class="row-sub tabular">${esc(c.msp)}${c.bo ? " · " + esc(c.bo) : ""}${c.giaLe ? " · Lẻ " + fmtNum(c.giaLe) + " ₫" : ""}</div>
+                <div class="row-sub tabular">${esc(c.msp)}${c.bo ? " · " + esc(c.bo) : ""}${effPrice > 0 ? ` · ${fmtNum(effPrice)} ₫ (${vatTag})` : ""}</div>
                 <div class="row-sub tabular" style="margin-top:4px; color:var(--ink-primary); white-space:normal;">HN: <strong>${fmtNum(c.hnTT)}</strong>/${fmtNum(c.hnTA)} · NM: <strong>${fmtNum(c.nmTT)}</strong>/${fmtNum(c.nmTA)}</div>
               </div>
               <div class="row-right tabular">
@@ -401,6 +619,15 @@
           </div>`;
       })
       .join("");
+
+    const moreBtnHtml =
+      remaining > 0
+        ? `<div style="padding:12px 16px; border-top:1px solid var(--border-hairline); text-align:center;">
+             <button type="button" id="btnInvLoadMore" class="secondary-pill-cta" style="width:100%; height:38px; font-size:13.5px;">Xem thêm (${fmtNum(Math.min(50, remaining))} / còn ${fmtNum(remaining)} mã)</button>
+           </div>`
+        : "";
+
+    panel.innerHTML = rowsHtml + moreBtnHtml;
   }
 
   function renderWarehousesView() {
@@ -513,7 +740,7 @@
       const ck = Number(draft.chietKhauMacDinh != null ? draft.chietKhauMacDinh : 10);
       let count = 0;
       for (const { msp, sl } of entries) {
-        const cat = state.priceMap.get(String(msp).toUpperCase());
+        const cat = lookupCatalogProduct(msp);
         const inv = findItemByCodeLoose(msp);
         const code = (cat && cat.msp) || (inv && inv.msp) || msp;
         const giaLe = (cat && Number(cat.gia)) || (inv && inv.giaLe) || 0;
@@ -591,10 +818,113 @@
     $("btnForcePullInv").addEventListener("click", () => pullInventory(true));
     $("btnInvQuickUpload").addEventListener("click", () => switchTab("upload"));
 
-    $("mInvSearch").addEventListener("input", () => renderSearchResults());
+    $("mInvSearch").addEventListener("input", () => renderSearchResults(true));
     $("btnInvClearSearch").addEventListener("click", () => {
       $("mInvSearch").value = "";
-      renderSearchResults();
+      renderSearchResults(true);
+    });
+
+    // Smart Filter Panel events (Mobile)
+    const smartPanel = $("mInvSmartPanel");
+    $("btnInvSmartToggle").addEventListener("click", () => {
+      state.smart.panelOpen = !state.smart.panelOpen;
+      smartPanel.style.display = state.smart.panelOpen ? "block" : "none";
+      $("btnInvSmartToggle").setAttribute("aria-expanded", state.smart.panelOpen ? "true" : "false");
+      renderSearchResults(false);
+    });
+
+    document.querySelectorAll("[data-m-smart-metric]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.smart.metric = btn.getAttribute("data-m-smart-metric") || "TT";
+        renderSearchResults(true);
+      });
+    });
+
+    document.querySelectorAll("[data-m-smart-scope]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.smart.scope = btn.getAttribute("data-m-smart-scope") || "HN";
+        renderSearchResults(true);
+      });
+    });
+
+    document.querySelectorAll("[data-m-smart-vat]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.smart.vatMode = btn.getAttribute("data-m-smart-vat") || "inc";
+        renderSearchResults(true);
+      });
+    });
+
+    $("mSmartMinQty").addEventListener("input", (e) => {
+      state.smart.minQtyRaw = e.target.value;
+      renderSearchResults(true);
+    });
+
+    $("mSmartPriceMin").addEventListener("input", (e) => {
+      state.smart.priceMinRaw = e.target.value;
+      renderSearchResults(true);
+    });
+
+    $("mSmartPriceMax").addEventListener("input", (e) => {
+      state.smart.priceMaxRaw = e.target.value;
+      renderSearchResults(true);
+    });
+
+    $("mSmartSort").addEventListener("change", (e) => {
+      state.smart.sortBy = e.target.value || "TT_DESC";
+      renderSearchResults(true);
+    });
+
+    document.querySelectorAll("[data-m-smart-qty]").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        const val = chip.getAttribute("data-m-smart-qty") || "";
+        const next = String(state.smart.minQtyRaw).trim() === val ? "" : val;
+        state.smart.minQtyRaw = next;
+        $("mSmartMinQty").value = next;
+        renderSearchResults(true);
+      });
+    });
+
+    document.querySelectorAll("[data-m-price-min]").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        const pMin = chip.getAttribute("data-m-price-min") || "";
+        const pMax = chip.getAttribute("data-m-price-max") || "";
+        const same =
+          String(state.smart.priceMinRaw).trim().toLowerCase() === pMin.toLowerCase() &&
+          String(state.smart.priceMaxRaw).trim().toLowerCase() === pMax.toLowerCase();
+        state.smart.priceMinRaw = same ? "" : pMin;
+        state.smart.priceMaxRaw = same ? "" : pMax;
+        $("mSmartPriceMin").value = state.smart.priceMinRaw;
+        $("mSmartPriceMax").value = state.smart.priceMaxRaw;
+        renderSearchResults(true);
+      });
+    });
+
+    $("btnMSmartReset").addEventListener("click", () => {
+      state.smart.minQtyRaw = "";
+      state.smart.priceMinRaw = "";
+      state.smart.priceMaxRaw = "";
+      $("mSmartMinQty").value = "";
+      $("mSmartPriceMin").value = "";
+      $("mSmartPriceMax").value = "";
+      renderSearchResults(true);
+    });
+
+    $("mInvActiveSmartStrip").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-m-clear]");
+      if (!btn) return;
+      const mode = btn.getAttribute("data-m-clear");
+      if (mode === "stock") {
+        state.smart.minQtyRaw = "";
+        $("mSmartMinQty").value = "";
+      } else if (mode === "price") {
+        state.smart.priceMinRaw = "";
+        state.smart.priceMaxRaw = "";
+        $("mSmartPriceMin").value = "";
+        $("mSmartPriceMax").value = "";
+      } else if (mode === "search") {
+        $("mInvSearch").value = "";
+      }
+      renderSearchResults(true);
     });
 
     document.querySelectorAll("[data-inv-scope]").forEach((chip) => {
@@ -707,8 +1037,15 @@
       if (e.target.id === "invDetailBackdrop") e.target.classList.remove("open");
     });
 
-    // Delegated clicks on SKU row or Warehouse row
+    // Delegated clicks on SKU row, Load More, or Warehouse row
     document.addEventListener("click", (e) => {
+      const moreBtn = e.target.closest("#btnInvLoadMore");
+      if (moreBtn) {
+        state.renderLimit += 50;
+        renderSearchResults(false);
+        return;
+      }
+
       const whRow = e.target.closest("[data-filter-wh]");
       if (whRow) {
         const wh = whRow.getAttribute("data-filter-wh");
@@ -727,11 +1064,12 @@
         if (!item) return;
         state.selectedItem = item;
         $("invDetailTitle").textContent = item.ten || item.msp;
+        const giaCoVat = item.giaLe > 0 ? Math.round(item.giaLe * (1 + (Number(state.vatRate) || 8) / 100)) : 0;
         $("invDetailMeta").textContent = [
           `MSP: ${item.msp}`,
           item.bo ? `Bộ: ${item.bo}` : "",
           item.hoaVan ? `HV: ${item.hoaVan}` : "",
-          item.giaLe ? `Giá lẻ (-VAT): ${fmtNum(item.giaLe)} ₫` : "",
+          giaCoVat ? `Giá (+VAT): ${fmtNum(giaCoVat)} ₫ (chưa VAT: ${fmtNum(item.giaLe)} ₫)` : "",
           item.dhGiuTon ? `ĐH giữ tồn: ${item.dhGiuTon}` : ""
         ]
           .filter(Boolean)

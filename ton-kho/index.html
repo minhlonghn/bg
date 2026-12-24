@@ -35,7 +35,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/desktop-tokens.css?v=20261218j">
-  <link rel="stylesheet" href="./css/styles.css?v=20261218j">
+  <link rel="stylesheet" href="./css/styles.css?v=20261224a">
 </head>
 <body>
   <!-- Kéo thả file toàn trang -->
@@ -209,9 +209,23 @@
               <circle cx="11" cy="11" r="8"></circle>
               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
-            <input type="search" id="searchInput" class="input search-input" placeholder="Tìm tên, bộ, hoặc dán trực tiếp cả cột Mã SP từ Excel vào đây...">
+            <input type="search" id="searchInput" class="input search-input" placeholder="Tìm mã, tên, hoặc gõ thông minh: VD &quot;bộ trà tồn ảo hn >= 50 giá khoảng 500k&quot;...">
             <span class="d-kbd-hint" aria-hidden="true">/ · Ctrl K</span>
           </div>
+          <button type="button" id="btnToggleSmartFilter" class="btn btn-quiet is-active" aria-expanded="true" aria-controls="smartFilterTray" title="Bật/tắt bộ lọc thông minh theo Tồn thực/ảo HN/NM và Khoảng giá">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="4" y1="21" x2="4" y2="14"></line>
+              <line x1="4" y1="10" x2="4" y2="3"></line>
+              <line x1="12" y1="21" x2="12" y2="12"></line>
+              <line x1="12" y1="8" x2="12" y2="3"></line>
+              <line x1="20" y1="21" x2="20" y2="16"></line>
+              <line x1="20" y1="12" x2="20" y2="3"></line>
+              <line x1="1" y1="14" x2="7" y2="14"></line>
+              <line x1="9" y1="8" x2="15" y2="8"></line>
+              <line x1="17" y1="16" x2="23" y2="16"></line>
+            </svg>
+            <span id="smartToggleLabel">Tìm thông minh</span>
+          </button>
           <button type="button" id="btnToggleMultiCode" class="btn btn-quiet" aria-expanded="false" aria-controls="multiCodeTray">
             Dán nhiều mã
           </button>
@@ -236,7 +250,11 @@
             <option value="TT_DESC">Tổng Tồn thực (TT) giảm dần</option>
             <option value="TA_DESC">Tổng Tồn ảo (TA) giảm dần</option>
             <option value="HN_TT_DESC">Tồn thực Kho HN giảm dần</option>
+            <option value="HN_TA_DESC">Tồn ảo Kho HN giảm dần</option>
             <option value="NM_TT_DESC">Tồn thực Kho NM giảm dần</option>
+            <option value="NM_TA_DESC">Tồn ảo Kho NM giảm dần</option>
+            <option value="PRICE_ASC">Giá bán tăng dần</option>
+            <option value="PRICE_DESC">Giá bán giảm dần</option>
             <option value="MSP_ASC">Mã sản phẩm (A - Z)</option>
             <option value="NAME_ASC">Tên sản phẩm (A - Z)</option>
           </select>
@@ -249,6 +267,70 @@
           </button>
         </div>
       </div>
+
+      <!-- Khay Tìm kiếm & Lọc thông minh: Tồn thực/ảo tại HN/NM từ bao nhiêu trở lên + Khoảng giá -->
+      <div id="smartFilterTray" class="smart-filter-tray">
+        <div class="smart-filter-col">
+          <div class="smart-col-head">
+            <span class="smart-col-title">Tồn thực / Tồn ảo từ bao nhiêu trở lên</span>
+          </div>
+          <div class="smart-controls-row">
+            <div class="smart-seg-group" role="group" aria-label="Chọn loại tồn thực hoặc tồn ảo">
+              <button type="button" class="smart-seg-btn active" data-smart-metric="TT">Tồn thực (TT)</button>
+              <button type="button" class="smart-seg-btn" data-smart-metric="TA">Tồn ảo (TA)</button>
+            </div>
+            <div class="smart-seg-group" role="group" aria-label="Chọn khu vực kho">
+              <button type="button" class="smart-seg-btn active" data-smart-scope="HN">Kho HN</button>
+              <button type="button" class="smart-seg-btn" data-smart-scope="NM">Kho NM</button>
+              <button type="button" class="smart-seg-btn" data-smart-scope="ALL">Tổng HN+NM</button>
+            </div>
+            <label class="smart-qty-shell" for="smartMinQtyInput">
+              <span class="smart-qty-prefix">Từ &ge;</span>
+              <input type="number" id="smartMinQtyInput" class="smart-qty-input num" min="0" step="1" placeholder="VD: 50">
+              <span class="smart-qty-suffix">SP</span>
+            </label>
+          </div>
+          <div class="smart-preset-row" aria-label="Chọn nhanh ngưỡng số lượng tồn">
+            <span class="smart-preset-label">Chọn nhanh:</span>
+            <button type="button" class="smart-preset-chip num" data-smart-qty="1">&ge; 1</button>
+            <button type="button" class="smart-preset-chip num" data-smart-qty="20">&ge; 20</button>
+            <button type="button" class="smart-preset-chip num" data-smart-qty="50">&ge; 50</button>
+            <button type="button" class="smart-preset-chip num" data-smart-qty="100">&ge; 100</button>
+            <button type="button" class="smart-preset-chip num" data-smart-qty="200">&ge; 200</button>
+            <button type="button" class="smart-preset-chip num" data-smart-qty="500">&ge; 500</button>
+          </div>
+        </div>
+
+        <div class="smart-filter-col smart-filter-col-price">
+          <div class="smart-col-head">
+            <span class="smart-col-title">Khoảng giá bán sản phẩm</span>
+            <div class="smart-seg-group smart-seg-compact" role="group" aria-label="Chế độ tính thuế VAT khi lọc giá">
+              <button type="button" class="smart-seg-btn active" data-smart-vat="inc">+VAT</button>
+              <button type="button" class="smart-seg-btn" data-smart-vat="exc">Chưa VAT</button>
+            </div>
+          </div>
+          <div class="smart-controls-row">
+            <div class="smart-price-inputs">
+              <input type="text" id="smartPriceMinInput" class="input smart-price-field num" placeholder="Từ hoặc ~Khoảng (VD: 200k, ~300k)" aria-label="Giá tối thiểu hoặc giá xấp xỉ">
+              <span class="smart-price-sep" aria-hidden="true">&ndash;</span>
+              <input type="text" id="smartPriceMaxInput" class="input smart-price-field num" placeholder="Đến (VD: 500k, 1.2tr)" aria-label="Giá tối đa">
+            </div>
+            <button type="button" id="btnResetSmartFilter" class="btn btn-quiet smart-reset-btn" hidden>Xóa lọc</button>
+          </div>
+          <div class="smart-preset-row" aria-label="Chọn nhanh khoảng giá">
+            <span class="smart-preset-label">Mức giá:</span>
+            <button type="button" class="smart-preset-chip num" data-price-min="" data-price-max="100k">&lt; 100k</button>
+            <button type="button" class="smart-preset-chip num" data-price-min="100k" data-price-max="300k">100k &ndash; 300k</button>
+            <button type="button" class="smart-preset-chip num" data-price-min="300k" data-price-max="500k">300k &ndash; 500k</button>
+            <button type="button" class="smart-preset-chip num" data-price-min="500k" data-price-max="1tr">500k &ndash; 1tr</button>
+            <button type="button" class="smart-preset-chip num" data-price-min="1tr" data-price-max="3tr">1tr &ndash; 3tr</button>
+            <button type="button" class="smart-preset-chip num" data-price-min="3tr" data-price-max="">&gt; 3tr</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dải hiển thị các điều kiện thông minh đang kích hoạt (từ bộ lọc & câu tìm kiếm tự nhiên) -->
+      <div id="smartActiveStrip" class="smart-active-strip" hidden aria-live="polite"></div>
 
       <!-- Khay dán hàng loạt mã từ Excel ngay tại bảng tra cứu -->
       <div id="multiCodeTray" class="multi-code-tray" hidden>
@@ -472,6 +554,7 @@
   <script src="./js/gas-code.js?v=20261215a"></script>
   <script src="./js/xlsx-parser.js?v=20261215a"></script>
   <script src="./js/sheets-sync.js?v=20261215a"></script>
-  <script src="./js/app.js?v=20261218j"></script>
+  <script src="./js/smart-search.js?v=20261224a"></script>
+  <script src="./js/app.js?v=20261224a"></script>
 </body>
 </html>

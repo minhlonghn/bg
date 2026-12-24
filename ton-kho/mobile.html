@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/mobile-tokens.css?v=20261218e">
-  <link rel="stylesheet" href="../css/mobile.css?v=20261218e">
+  <link rel="stylesheet" href="../css/mobile.css?v=20261224a">
 </head>
 <body>
   <div id="mobileAppRoot" class="mobile-shell">
@@ -107,8 +107,9 @@
               <circle cx="11" cy="11" r="7"></circle>
               <line x1="20" y1="20" x2="16.35" y2="16.35"></line>
             </svg>
-            <input id="mInvSearch" type="search" placeholder="Nhập MSP, tên SP, bộ, hoặc nhiều mã..." autocomplete="off">
+            <input id="mInvSearch" type="search" placeholder="Tìm SP hoặc gõ: tồn ảo hn >= 50 giá 300k..." autocomplete="off">
             <button type="button" id="btnInvClearSearch" style="border:0;background:transparent;color:var(--ink-secondary);padding:6px;cursor:pointer;display:none;" aria-label="Xóa">✕</button>
+            <button type="button" id="btnInvSmartToggle" class="m-smart-trigger" aria-expanded="false" aria-controls="mInvSmartPanel">Lọc</button>
           </div>
         </div>
 
@@ -119,6 +120,88 @@
           <button type="button" class="preset-chip" data-inv-scope="TT_POS">Còn tồn thực</button>
           <button type="button" class="preset-chip" data-inv-scope="HOLDING">Chênh Thực ≠ Ảo</button>
         </div>
+
+        <!-- Khung Tìm kiếm & Lọc thông minh (Tồn thực/ảo HN/NM từ bao nhiêu trở lên + Khoảng giá) -->
+        <div id="mInvSmartPanel" class="grouped-panel m-smart-panel" style="display:none; margin-bottom:10px;">
+          <div class="m-smart-row">
+            <span class="m-smart-lbl">Loại tồn</span>
+            <div class="m-smart-seg">
+              <button type="button" class="m-smart-seg-btn active" data-m-smart-metric="TT">Tồn thực</button>
+              <button type="button" class="m-smart-seg-btn" data-m-smart-metric="TA">Tồn ảo</button>
+            </div>
+          </div>
+
+          <div class="m-smart-row">
+            <span class="m-smart-lbl">Tại kho</span>
+            <div class="m-smart-seg">
+              <button type="button" class="m-smart-seg-btn active" data-m-smart-scope="HN">Kho HN</button>
+              <button type="button" class="m-smart-seg-btn" data-m-smart-scope="NM">Kho NM</button>
+              <button type="button" class="m-smart-seg-btn" data-m-smart-scope="ALL">Tổng</button>
+            </div>
+          </div>
+
+          <div class="m-smart-block">
+            <div class="m-smart-inline-head">
+              <label class="m-smart-lbl" for="mSmartMinQty">Số lượng từ (&ge;)</label>
+              <div class="m-smart-qty-wrap">
+                <input id="mSmartMinQty" type="number" inputmode="numeric" min="0" step="1" class="m-smart-qty-input tabular" placeholder="VD: 50">
+                <span class="m-smart-unit">SP</span>
+              </div>
+            </div>
+            <div class="m-smart-chips">
+              <button type="button" class="m-smart-chip tabular" data-m-smart-qty="1">&ge;1</button>
+              <button type="button" class="m-smart-chip tabular" data-m-smart-qty="20">&ge;20</button>
+              <button type="button" class="m-smart-chip tabular" data-m-smart-qty="50">&ge;50</button>
+              <button type="button" class="m-smart-chip tabular" data-m-smart-qty="100">&ge;100</button>
+              <button type="button" class="m-smart-chip tabular" data-m-smart-qty="200">&ge;200</button>
+              <button type="button" class="m-smart-chip tabular" data-m-smart-qty="500">&ge;500</button>
+            </div>
+          </div>
+
+          <div class="m-smart-block">
+            <div class="m-smart-inline-head">
+              <span class="m-smart-lbl">Khoảng giá bán</span>
+              <div class="m-smart-seg m-smart-seg-sm">
+                <button type="button" class="m-smart-seg-btn active" data-m-smart-vat="inc">+VAT</button>
+                <button type="button" class="m-smart-seg-btn" data-m-smart-vat="exc">-VAT</button>
+              </div>
+            </div>
+            <div class="m-smart-price-pair">
+              <input id="mSmartPriceMin" type="text" class="m-smart-price-input tabular" placeholder="Từ / ~Khoảng (200k)">
+              <span class="m-smart-sep">&ndash;</span>
+              <input id="mSmartPriceMax" type="text" class="m-smart-price-input tabular" placeholder="Đến (500k, 1.2tr)">
+            </div>
+            <div class="m-smart-chips">
+              <button type="button" class="m-smart-chip tabular" data-m-price-min="" data-m-price-max="100k">&lt;100k</button>
+              <button type="button" class="m-smart-chip tabular" data-m-price-min="100k" data-m-price-max="300k">100–300k</button>
+              <button type="button" class="m-smart-chip tabular" data-m-price-min="300k" data-m-price-max="500k">300–500k</button>
+              <button type="button" class="m-smart-chip tabular" data-m-price-min="500k" data-m-price-max="1tr">500k–1tr</button>
+              <button type="button" class="m-smart-chip tabular" data-m-price-min="1tr" data-m-price-max="3tr">1–3tr</button>
+              <button type="button" class="m-smart-chip tabular" data-m-price-min="3tr" data-m-price-max="">&gt;3tr</button>
+            </div>
+          </div>
+
+          <div class="m-smart-row">
+            <label class="m-smart-lbl" for="mSmartSort">Sắp xếp</label>
+            <select id="mSmartSort" class="m-smart-select">
+              <option value="TT_DESC">Tổng tồn thực giảm dần</option>
+              <option value="TA_DESC">Tổng tồn ảo giảm dần</option>
+              <option value="HN_TT_DESC">Tồn thực Kho HN giảm dần</option>
+              <option value="HN_TA_DESC">Tồn ảo Kho HN giảm dần</option>
+              <option value="NM_TT_DESC">Tồn thực Kho NM giảm dần</option>
+              <option value="NM_TA_DESC">Tồn ảo Kho NM giảm dần</option>
+              <option value="PRICE_ASC">Giá bán tăng dần</option>
+              <option value="PRICE_DESC">Giá bán giảm dần</option>
+              <option value="MSP_ASC">Mã SP (A - Z)</option>
+            </select>
+          </div>
+
+          <div class="m-smart-footer" id="mSmartFooter" style="display:none;">
+            <button type="button" id="btnMSmartReset" class="m-smart-reset-btn">Xóa bộ lọc thông minh</button>
+          </div>
+        </div>
+
+        <div id="mInvActiveSmartStrip" class="m-smart-active-strip" style="display:none;"></div>
 
         <div class="m-section-bar" style="margin-top:6px;">
           <h2 id="invResultHeading" class="m-section-title">Kết quả tồn kho</h2>
@@ -273,6 +356,7 @@
   <script src="./js/config.js?v=20261215a"></script>
   <script src="./js/xlsx-parser.js?v=20261215a"></script>
   <script src="./js/sheets-sync.js?v=20261215a"></script>
-  <script src="./js/mobile-ton-kho.js?v=20261218d"></script>
+  <script src="./js/smart-search.js?v=20261224a"></script>
+  <script src="./js/mobile-ton-kho.js?v=20261224a"></script>
 </body>
 </html>
