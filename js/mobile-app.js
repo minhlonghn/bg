@@ -1009,6 +1009,7 @@
     $("mCtBuyerAddr").value = d.buyerAddress || "";
     $("mCtBuyerRep").value = d.buyerRep || "";
     $("mCtBuyerPos").value = d.buyerPosition || "Giám Đốc";
+    if ($("mCtBuyerAuthDoc")) $("mCtBuyerAuthDoc").value = d.buyerAuthDoc || "";
     $("mCtBuyerBank").value = d.buyerBank || "";
 
     let payKey = "50-50";
@@ -1062,6 +1063,7 @@
     d.buyerAddress = addr;
     d.buyerRep = rep;
     d.buyerPosition = ($("mCtBuyerPos").value || "").trim() || "Giám Đốc";
+    d.buyerAuthDoc = $("mCtBuyerAuthDoc") ? ($("mCtBuyerAuthDoc").value || "").trim() : "";
     d.buyerBank = ($("mCtBuyerBank").value || "").trim();
 
     const payVal = $("mCtPayPreset").value;
@@ -1091,7 +1093,8 @@
       phone: d.buyerPhone,
       bank: d.buyerBank,
       rep: d.buyerRep,
-      position: d.buyerPosition
+      position: d.buyerPosition,
+      authDoc: d.buyerAuthDoc || ""
     };
     chm.saveCustomerProfile(d.buyerName, profilePayload);
     if (q.tenKhachHang && q.tenKhachHang !== d.buyerName) {
@@ -1851,6 +1854,7 @@
         $("mCtBuyerAddr").value = p.address || "";
         $("mCtBuyerRep").value = p.rep || "";
         $("mCtBuyerPos").value = p.position || "Giám Đốc";
+        if ($("mCtBuyerAuthDoc")) $("mCtBuyerAuthDoc").value = p.authDoc || "";
         $("mCtBuyerBank").value = p.bank || "";
         showToast(`Đã điền pháp lý: ${p.companyName}`);
       });

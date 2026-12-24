@@ -369,6 +369,37 @@
     return `${w}./.`;
   }
 
+  function formatBuyerAuthClause(raw) {
+    let s = String(raw || "").trim();
+    if (!s) return "";
+    if (s.startsWith("(") && s.endsWith(")")) {
+      s = s.slice(1, -1).trim();
+    }
+    if (!s) return "";
+    if (/^theo\b/i.test(s)) {
+      return s.charAt(0).toUpperCase() + s.slice(1);
+    }
+    if (/^(giấy\s+u[ỷy]\s+quyền|quyết\s+định|văn\s+bản)/i.test(s)) {
+      return "Theo " + s;
+    }
+    if (/^số\b/i.test(s)) {
+      return "Theo Giấy ủy quyền " + s.charAt(0).toLowerCase() + s.slice(1);
+    }
+    if (/^[0-9]/.test(s)) {
+      return "Theo Giấy ủy quyền số " + s;
+    }
+    return "Theo Giấy ủy quyền " + s;
+  }
+
+  function isNonDirectorPosition(pos) {
+    const norm = foldVi(pos || "").replace(/\s+/g, " ").trim();
+    if (!norm) return false;
+    // "giam doc", "tong giam doc", "chu tich..." are typically primary legal representatives unless "pho ..."
+    if (/\bpho\b/.test(norm)) return true;
+    if (/^(giam doc|tong giam doc|gd|tgd)$/.test(norm)) return false;
+    return true;
+  }
+
   // =========================================================================
   // CONTRACT HTML BUILDERS (MAI NGOC ANH / MINH LONG I & QRC VIET NAM)
   // =========================================================================
@@ -720,6 +751,7 @@
 
     const deliveryDaysText = String(data.deliveryTimeline || "").trim() || "....................";
     const deliveryPlaceText = String(data.deliveryPlace || "").trim() || "Tại kho của bên A";
+    const buyerAuthClause = formatBuyerAuthClause(data.buyerAuthDoc);
 
     const paymentReqAmount = pay.count === 2 ? pay.amt1 : pay.amt1;
     const paymentReqWords = pay.count === 2 ? pay.words1 : pay.words1;
@@ -835,6 +867,13 @@
             <span>Chức vụ: <b>${escapeHtml(data.buyerPosition || "........................")}</b></span>
           </td>
         </tr>
+        ${
+          buyerAuthClause
+            ? `<tr>
+          <td colspan="2" style="font-style: italic; padding-top: 1px;">(${escapeHtml(buyerAuthClause)})</td>
+        </tr>`
+            : ""
+        }
       </table>
     </div>
 
@@ -1056,6 +1095,7 @@
     const goodsDesc = String(data.goodsCategoryDesc || "").trim() || "sản phẩm gốm sứ";
     const deliveryDaysText = String(data.deliveryTimeline || "").trim() || "từ 12-15 ngày kể từ ngày nhận được thanh toán lần 1";
     const deliveryPlaceText = String(data.deliveryPlace || "").trim() || "Nội thành Hà Nội do bên A chỉ định";
+    const buyerAuthClause = formatBuyerAuthClause(data.buyerAuthDoc);
     const scopeIncludeNote = hasLogoClause
       ? `Tổng giá trị Hợp đồng nêu trên đã bao gồm ${calc.vatRate}% Thuế GTGT, chi phí vận chuyển, in logo, bốc xếp đến địa điểm giao hàng của Bên A. Giá của Hợp đồng nêu trên là cố định trong suốt quá trình thực hiện Hợp đồng này.`
       : `Tổng giá trị Hợp đồng nêu trên đã bao gồm ${calc.vatRate}% Thuế GTGT, chi phí vận chuyển, bốc xếp đến địa điểm giao hàng của Bên A. Giá của Hợp đồng nêu trên là cố định trong suốt quá trình thực hiện Hợp đồng này.`;
@@ -1136,6 +1176,13 @@
           <span>Chức vụ: ${escapeHtml(data.buyerPosition || "........................")}</span>
         </td>
       </tr>
+      ${
+        buyerAuthClause
+          ? `<tr>
+        <td colspan="2" style="font-style: italic; padding-top: 1px;">(${escapeHtml(buyerAuthClause)})</td>
+      </tr>`
+          : ""
+      }
       <tr><td colspan="2" style="height: 4px;"></td></tr>
       <tr>
         <td style="font-weight: bold;">BÊN B</td>
@@ -2089,6 +2136,7 @@ ${bodyInner}
       phone: String(lf.phone || "").trim(),
       rep: String(lf.rep || "").trim(),
       position: String(lf.position || "Giám Đốc").trim() || "Giám Đốc",
+      authDoc: String(lf.authDoc || "").trim(),
       bank: String(lf.bank || "").trim(),
       contactName: String(q.nguoiLienHe || "").trim(),
       contactPhone: String(q.telKh || "").trim(),
@@ -2165,6 +2213,10 @@ ${bodyInner}
       buyerBank: (savedDraft && savedDraft.buyerBank) || quoteLegal.bank || custMem.bank || "",
       buyerRep: (savedDraft && savedDraft.buyerRep) || quoteLegal.rep || custMem.rep || "",
       buyerPosition: (savedDraft && savedDraft.buyerPosition) || quoteLegal.position || custMem.position || "Giám Đốc",
+      buyerAuthDoc:
+        savedDraft && savedDraft.buyerAuthDoc != null
+          ? savedDraft.buyerAuthDoc
+          : (quoteLegal.authDoc != null ? quoteLegal.authDoc : (custMem.authDoc || "")),
 
       sellerName: (savedDraft && savedDraft.sellerName) || profile.companyName,
       sellerAddress: (savedDraft && savedDraft.sellerAddress) || profile.address,
@@ -2257,6 +2309,7 @@ ${bodyInner}
     $("fContractBuyerAddress").value = d.buyerAddress || "";
     $("fContractBuyerRep").value = d.buyerRep || "";
     $("fContractBuyerPos").value = d.buyerPosition || "";
+    if ($("fContractBuyerAuthDoc")) $("fContractBuyerAuthDoc").value = d.buyerAuthDoc || "";
     $("fContractBuyerBank").value = d.buyerBank || "";
 
     $("fContractSellerName").value = d.sellerName || "";
@@ -2309,6 +2362,7 @@ ${bodyInner}
     d.buyerAddress = $("fContractBuyerAddress").value.trim();
     d.buyerRep = $("fContractBuyerRep").value.trim();
     d.buyerPosition = $("fContractBuyerPos").value.trim();
+    if ($("fContractBuyerAuthDoc")) d.buyerAuthDoc = $("fContractBuyerAuthDoc").value.trim();
     d.buyerBank = $("fContractBuyerBank").value.trim();
 
     d.sellerName = $("fContractSellerName").value.trim();
@@ -2347,7 +2401,8 @@ ${bodyInner}
       phone: d.buyerPhone || "",
       bank: d.buyerBank,
       rep: d.buyerRep,
-      position: d.buyerPosition
+      position: d.buyerPosition,
+      authDoc: d.buyerAuthDoc || ""
     };
     if (d.buyerName) {
       saveCustomerProfile(d.buyerName, profilePayload);
@@ -2388,6 +2443,15 @@ ${bodyInner}
     return `${dp.dd}${dp.mm}${dp.yyyy}_HOP_DONG_${compShort}_${custSlug || "KH"}`;
   }
 
+  function syncIntakeAuthHint() {
+    const hint = $("hintIntakeAuthDoc");
+    const posEl = $("fIntakePos");
+    const authEl = $("fIntakeAuthDoc");
+    if (!hint || !posEl) return;
+    const needHint = isNonDirectorPosition(posEl.value) && !(authEl && authEl.value.trim());
+    hint.style.display = needHint ? "inline-flex" : "none";
+  }
+
   function openCompanyIntakeForQuote(quoteObj, onSaved) {
     const q = quoteObj || {};
     const intakeModal = $("companyIntakeModal");
@@ -2410,6 +2474,7 @@ ${bodyInner}
       address: quoteLegal.address || savedMem.address || "",
       rep: quoteLegal.rep || savedMem.rep || "",
       position: quoteLegal.position || savedMem.position || "Giám Đốc",
+      authDoc: quoteLegal.authDoc != null ? quoteLegal.authDoc : (savedMem.authDoc || ""),
       bank: quoteLegal.bank || savedMem.bank || ""
     };
 
@@ -2438,7 +2503,9 @@ ${bodyInner}
     $("fIntakeAddress").value = init.address;
     $("fIntakeRep").value = init.rep;
     $("fIntakePos").value = init.position;
+    if ($("fIntakeAuthDoc")) $("fIntakeAuthDoc").value = init.authDoc;
     $("fIntakeBank").value = init.bank;
+    syncIntakeAuthHint();
 
     const copyAddrBtn = $("btnCopyQuoteAddrToIntake");
     if (copyAddrBtn) {
@@ -2497,7 +2564,9 @@ ${bodyInner}
     $("fIntakeAddress").value = d.buyerAddress || "";
     $("fIntakeRep").value = d.buyerRep || "";
     $("fIntakePos").value = d.buyerPosition || "Giám Đốc";
+    if ($("fIntakeAuthDoc")) $("fIntakeAuthDoc").value = d.buyerAuthDoc || "";
     $("fIntakeBank").value = d.buyerBank || "";
+    syncIntakeAuthHint();
 
     const copyAddrBtn = $("btnCopyQuoteAddrToIntake");
     if (copyAddrBtn) {
@@ -2998,8 +3067,17 @@ ${bodyInner}
           $("fIntakeAddress").value = chosen.address || "";
           $("fIntakeRep").value = chosen.rep || "";
           $("fIntakePos").value = chosen.position || "Giám Đốc";
+          if ($("fIntakeAuthDoc")) $("fIntakeAuthDoc").value = chosen.authDoc || "";
           $("fIntakeBank").value = chosen.bank || "";
+          syncIntakeAuthHint();
         });
+      }
+
+      if ($("fIntakePos")) {
+        $("fIntakePos").addEventListener("input", syncIntakeAuthHint);
+      }
+      if ($("fIntakeAuthDoc")) {
+        $("fIntakeAuthDoc").addEventListener("input", syncIntakeAuthHint);
       }
 
       const copyAddrBtn = $("btnCopyQuoteAddrToIntake");
@@ -3038,6 +3116,7 @@ ${bodyInner}
           address: $("fIntakeAddress").value.trim(),
           rep: $("fIntakeRep").value.trim(),
           position: $("fIntakePos").value.trim() || "Giám Đốc",
+          authDoc: $("fIntakeAuthDoc") ? $("fIntakeAuthDoc").value.trim() : "",
           bank: $("fIntakeBank").value.trim()
         };
 
@@ -3088,6 +3167,7 @@ ${bodyInner}
         d.buyerAddress = legalFields.address;
         d.buyerRep = legalFields.rep;
         d.buyerPosition = legalFields.position;
+        d.buyerAuthDoc = legalFields.authDoc;
         d.buyerBank = legalFields.bank;
 
         if (!modalState.contractNoManuallyEdited) {

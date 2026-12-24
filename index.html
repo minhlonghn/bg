@@ -882,13 +882,21 @@
           </div>
 
           <div class="field">
-            <label for="fIntakeRep">Người đại diện pháp luật <span class="req-mark">*</span></label>
+            <label for="fIntakeRep">Người đại diện pháp luật / Người ký <span class="req-mark">*</span></label>
             <input type="text" id="fIntakeRep" class="input" placeholder="VD: Ông Nguyễn Văn A">
           </div>
 
           <div class="field">
-            <label for="fIntakePos">Chức vụ người đại diện</label>
-            <input type="text" id="fIntakePos" class="input" placeholder="VD: Giám Đốc / Tổng Giám Đốc" value="Giám Đốc">
+            <label for="fIntakePos">Chức vụ người ký</label>
+            <input type="text" id="fIntakePos" class="input" placeholder="VD: Giám Đốc / Phó Giám Đốc" value="Giám Đốc">
+          </div>
+
+          <div class="field span-2">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+              <label for="fIntakeAuthDoc">Theo giấy ủy quyền (bổ sung khi người ký là Phó Giám Đốc hoặc chức vụ khác Giám Đốc)</label>
+              <span id="hintIntakeAuthDoc" class="bank-sync-hint" style="display:none;">Nên điền số GUQ</span>
+            </div>
+            <input type="text" id="fIntakeAuthDoc" class="input" placeholder="VD: Số 15/2026/GUQ ngày 10/01/2026 của Giám đốc (để trống nếu là Giám Đốc)">
           </div>
 
           <div class="field span-2">
@@ -981,12 +989,16 @@
                 <input type="text" id="fContractBuyerAddress" class="input">
               </div>
               <div class="field">
-                <label for="fContractBuyerRep">Người đại diện Bên A</label>
+                <label for="fContractBuyerRep">Người đại diện / Người ký Bên A</label>
                 <input type="text" id="fContractBuyerRep" class="input" placeholder="VD: Ông Bùi Việt Dũng">
               </div>
               <div class="field">
                 <label for="fContractBuyerPos">Chức vụ</label>
-                <input type="text" id="fContractBuyerPos" class="input" placeholder="VD: Giám Đốc / Tổng Giám Đốc">
+                <input type="text" id="fContractBuyerPos" class="input" placeholder="VD: Giám Đốc / Phó Giám Đốc">
+              </div>
+              <div class="field span-2">
+                <label for="fContractBuyerAuthDoc">Theo giấy ủy quyền (khi người ký là Phó Giám Đốc hoặc chức vụ khác Giám Đốc)</label>
+                <input type="text" id="fContractBuyerAuthDoc" class="input" placeholder="VD: Số 15/2026/GUQ ngày 10/01/2026 của Giám đốc (để trống nếu không ủy quyền)">
               </div>
               <div class="field span-2">
                 <label for="fContractBuyerBank">Số tài khoản &amp; Ngân hàng Bên A (tùy chọn)</label>
@@ -1344,15 +1356,15 @@
   <script src="./js/config.js?v=20261223b"></script>
   <script src="./js/header-asset.js?v=20261216d"></script>
   <script src="./js/products-data.js"></script>
-  <script src="./js/gas-code.js?v=20261221a"></script>
-  <script src="./js/sheets-api.js?v=20261221a"></script>
+  <script src="./js/gas-code.js?v=20261224a"></script>
+  <script src="./js/sheets-api.js?v=20261224a"></script>
   <script src="./js/vendor/qrcode.min.js"></script>
   <script src="./js/vietqr.js?v=20261223b"></script>
   <script src="./js/quotation-template.js?v=20261223b"></script>
   <script src="./js/vendor/exceljs.min.js"></script>
   <script src="./js/excel-exporter.js?v=20261223b"></script>
-  <script src="./js/contract-handover.js?v=20261221a"></script>
-  <script src="./js/app.js?v=20261223c"></script>
+  <script src="./js/contract-handover.js?v=20261224a"></script>
+  <script src="./js/app.js?v=20261224a"></script>
   <script src="./js/quote-stock-checker.js?v=20261217a"></script>
 </body>
 </html>

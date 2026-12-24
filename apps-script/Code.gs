@@ -669,11 +669,15 @@ var CUSTOMER_HEADERS = [
   "Địa Chỉ Giao Hàng / BG",
   "NVKD Phụ Trách",
   "Số BG Gần Nhất",
-  "Cập Nhật Lúc"
+  "Cập Nhật Lúc",
+  "Giấy Ủy Quyền"
 ];
 
 function ensureCustomerSheet_(ss) {
   var sheet = ensureInvSheet_(ss, CUSTOMER_SHEET, CUSTOMER_HEADERS);
+  if (sheet.getLastColumn() < CUSTOMER_HEADERS.length) {
+    sheet.getRange(1, 1, 1, CUSTOMER_HEADERS.length).setValues([CUSTOMER_HEADERS]);
+  }
   var maxRows = Math.max(sheet.getMaxRows(), 2);
   sheet.getRange(2, 1, maxRows - 1, 1).setNumberFormat("@");
   sheet.getRange(2, 4, maxRows - 1, 1).setNumberFormat("@");
@@ -717,7 +721,8 @@ function readCustomers_(ss) {
       deliveryAddress: String(r[11] || "").trim(),
       nvkd: String(r[12] || "").trim(),
       lastQuoteNo: String(r[13] || "").trim(),
-      updatedAt: String(r[14] || "").trim()
+      updatedAt: String(r[14] || "").trim(),
+      authDoc: String(r[15] || "").trim()
     });
   }
   out.sort(function (a, b) {
@@ -785,7 +790,8 @@ function upsertCustomer_(ss, input) {
           deliveryAddress: r[11],
           nvkd: r[12],
           lastQuoteNo: r[13],
-          updatedAt: r[14]
+          updatedAt: r[14],
+          authDoc: r[15] || ""
         };
         break;
       }
@@ -801,6 +807,7 @@ function upsertCustomer_(ss, input) {
     phone: pickNonEmpty_(src.phone, existing && existing.phone),
     rep: pickNonEmpty_(src.rep, existing && existing.rep),
     position: pickNonEmpty_(src.position, existing && existing.position),
+    authDoc: src.authDoc != null ? String(src.authDoc).trim() : String((existing && existing.authDoc) || "").trim(),
     bank: pickNonEmpty_(src.bank, existing && existing.bank),
     contactName: pickNonEmpty_(src.contactName, existing && existing.contactName),
     contactPhone: pickNonEmpty_(src.contactPhone, existing && existing.contactPhone),
@@ -825,7 +832,8 @@ function upsertCustomer_(ss, input) {
     merged.deliveryAddress,
     merged.nvkd,
     merged.lastQuoteNo ? ("'" + merged.lastQuoteNo) : "",
-    merged.updatedAt
+    merged.updatedAt,
+    merged.authDoc || ""
   ];
 
   if (matchRowIdx >= 2) {
@@ -852,6 +860,7 @@ function upsertCustomerFromQuote_(ss, q) {
     phone: legal.phone || "",
     rep: legal.rep || "",
     position: legal.position || "",
+    authDoc: legal.authDoc || "",
     bank: legal.bank || "",
     contactName: String(q.nguoiLienHe || "").trim(),
     contactPhone: String(q.telKh || "").trim(),

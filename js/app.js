@@ -2101,6 +2101,7 @@
               address: savedRec.address || "",
               rep: savedRec.rep || "",
               position: savedRec.position || "Giám Đốc",
+              authDoc: savedRec.authDoc || "",
               bank: savedRec.bank || ""
             };
             if (!String(state.quote.tenKhachHang || "").trim() && savedRec.companyName) {
