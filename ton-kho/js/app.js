@@ -845,12 +845,21 @@
       const q = Number(chip.getAttribute("data-smart-qty"));
       chip.classList.toggle("active", Boolean(uiStockRule && uiStockRule.qty === q));
     });
-    const curMinRaw = String(state.smart.priceMinRaw || "").trim().toLowerCase();
-    const curMaxRaw = String(state.smart.priceMaxRaw || "").trim().toLowerCase();
     document.querySelectorAll("[data-price-min]").forEach((chip) => {
-      const cMin = (chip.getAttribute("data-price-min") || "").toLowerCase();
-      const cMax = (chip.getAttribute("data-price-max") || "").toLowerCase();
-      chip.classList.toggle("active", Boolean(uiPriceRule && curMinRaw === cMin && curMaxRaw === cMax));
+      const cRule = smartSearch
+        ? smartSearch.resolveUiPriceFilter(
+            chip.getAttribute("data-price-min") || "",
+            chip.getAttribute("data-price-max") || ""
+          )
+        : null;
+      const isMatch = Boolean(
+        uiPriceRule &&
+          cRule &&
+          !uiPriceRule.isApprox &&
+          uiPriceRule.min === cRule.min &&
+          uiPriceRule.max === cRule.max
+      );
+      chip.classList.toggle("active", isMatch);
     });
 
     const hasAnyUiSmart = Boolean(uiStockRule || uiPriceRule);
@@ -2542,17 +2551,31 @@
     }
 
     if (els.smartPriceMinInput) {
-      els.smartPriceMinInput.addEventListener("input", () => {
-        state.smart.priceMinRaw = els.smartPriceMinInput.value;
-        scheduleSmartRender();
-      });
+      if (smartSearch && smartSearch.attachPriceInputFormatter) {
+        smartSearch.attachPriceInputFormatter(els.smartPriceMinInput, (val) => {
+          state.smart.priceMinRaw = val;
+          scheduleSmartRender();
+        });
+      } else {
+        els.smartPriceMinInput.addEventListener("input", () => {
+          state.smart.priceMinRaw = els.smartPriceMinInput.value;
+          scheduleSmartRender();
+        });
+      }
     }
 
     if (els.smartPriceMaxInput) {
-      els.smartPriceMaxInput.addEventListener("input", () => {
-        state.smart.priceMaxRaw = els.smartPriceMaxInput.value;
-        scheduleSmartRender();
-      });
+      if (smartSearch && smartSearch.attachPriceInputFormatter) {
+        smartSearch.attachPriceInputFormatter(els.smartPriceMaxInput, (val) => {
+          state.smart.priceMaxRaw = val;
+          scheduleSmartRender();
+        });
+      } else {
+        els.smartPriceMaxInput.addEventListener("input", () => {
+          state.smart.priceMaxRaw = els.smartPriceMaxInput.value;
+          scheduleSmartRender();
+        });
+      }
     }
 
     document.querySelectorAll("[data-smart-qty]").forEach((chip) => {
@@ -2567,13 +2590,23 @@
 
     document.querySelectorAll("[data-price-min]").forEach((chip) => {
       chip.addEventListener("click", () => {
-        const pMin = chip.getAttribute("data-price-min") || "";
-        const pMax = chip.getAttribute("data-price-max") || "";
-        const isSame =
-          String(state.smart.priceMinRaw).trim().toLowerCase() === pMin.toLowerCase() &&
-          String(state.smart.priceMaxRaw).trim().toLowerCase() === pMax.toLowerCase();
-        state.smart.priceMinRaw = isSame ? "" : pMin;
-        state.smart.priceMaxRaw = isSame ? "" : pMax;
+        const rawChipMin = chip.getAttribute("data-price-min") || "";
+        const rawChipMax = chip.getAttribute("data-price-max") || "";
+        const chipRule = smartSearch ? smartSearch.resolveUiPriceFilter(rawChipMin, rawChipMax) : null;
+        const curRule = smartSearch
+          ? smartSearch.resolveUiPriceFilter(state.smart.priceMinRaw, state.smart.priceMaxRaw)
+          : null;
+        const isSame = Boolean(
+          curRule &&
+            chipRule &&
+            !curRule.isApprox &&
+            curRule.min === chipRule.min &&
+            curRule.max === chipRule.max
+        );
+        const fmtChipMin = chipRule && chipRule.min != null ? smartSearch.fmtVnd(chipRule.min) : "";
+        const fmtChipMax = chipRule && chipRule.max != null ? smartSearch.fmtVnd(chipRule.max) : "";
+        state.smart.priceMinRaw = isSame ? "" : fmtChipMin;
+        state.smart.priceMaxRaw = isSame ? "" : fmtChipMax;
         if (els.smartPriceMinInput) els.smartPriceMinInput.value = state.smart.priceMinRaw;
         if (els.smartPriceMaxInput) els.smartPriceMaxInput.value = state.smart.priceMaxRaw;
         applyFiltersAndRender(true);

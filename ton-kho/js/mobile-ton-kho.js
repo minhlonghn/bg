@@ -415,12 +415,21 @@
       const q = Number(c.getAttribute("data-m-smart-qty"));
       c.classList.toggle("active", Boolean(uiStockRule && uiStockRule.qty === q));
     });
-    const curMin = String(state.smart.priceMinRaw || "").trim().toLowerCase();
-    const curMax = String(state.smart.priceMaxRaw || "").trim().toLowerCase();
     document.querySelectorAll("[data-m-price-min]").forEach((c) => {
-      const cMin = (c.getAttribute("data-m-price-min") || "").toLowerCase();
-      const cMax = (c.getAttribute("data-m-price-max") || "").toLowerCase();
-      c.classList.toggle("active", Boolean(uiPriceRule && curMin === cMin && curMax === cMax));
+      const cRule = smartSearch
+        ? smartSearch.resolveUiPriceFilter(
+            c.getAttribute("data-m-price-min") || "",
+            c.getAttribute("data-m-price-max") || ""
+          )
+        : null;
+      const isMatch = Boolean(
+        uiPriceRule &&
+          cRule &&
+          !uiPriceRule.isApprox &&
+          uiPriceRule.min === cRule.min &&
+          uiPriceRule.max === cRule.max
+      );
+      c.classList.toggle("active", isMatch);
     });
 
     const hasUiFilter = Boolean(uiStockRule || uiPriceRule);
@@ -859,15 +868,25 @@
       renderSearchResults(true);
     });
 
-    $("mSmartPriceMin").addEventListener("input", (e) => {
-      state.smart.priceMinRaw = e.target.value;
-      renderSearchResults(true);
-    });
-
-    $("mSmartPriceMax").addEventListener("input", (e) => {
-      state.smart.priceMaxRaw = e.target.value;
-      renderSearchResults(true);
-    });
+    if (smartSearch && smartSearch.attachPriceInputFormatter) {
+      smartSearch.attachPriceInputFormatter($("mSmartPriceMin"), (val) => {
+        state.smart.priceMinRaw = val;
+        renderSearchResults(true);
+      });
+      smartSearch.attachPriceInputFormatter($("mSmartPriceMax"), (val) => {
+        state.smart.priceMaxRaw = val;
+        renderSearchResults(true);
+      });
+    } else {
+      $("mSmartPriceMin").addEventListener("input", (e) => {
+        state.smart.priceMinRaw = e.target.value;
+        renderSearchResults(true);
+      });
+      $("mSmartPriceMax").addEventListener("input", (e) => {
+        state.smart.priceMaxRaw = e.target.value;
+        renderSearchResults(true);
+      });
+    }
 
     $("mSmartSort").addEventListener("change", (e) => {
       state.smart.sortBy = e.target.value || "TT_DESC";
@@ -886,13 +905,23 @@
 
     document.querySelectorAll("[data-m-price-min]").forEach((chip) => {
       chip.addEventListener("click", () => {
-        const pMin = chip.getAttribute("data-m-price-min") || "";
-        const pMax = chip.getAttribute("data-m-price-max") || "";
-        const same =
-          String(state.smart.priceMinRaw).trim().toLowerCase() === pMin.toLowerCase() &&
-          String(state.smart.priceMaxRaw).trim().toLowerCase() === pMax.toLowerCase();
-        state.smart.priceMinRaw = same ? "" : pMin;
-        state.smart.priceMaxRaw = same ? "" : pMax;
+        const rawMin = chip.getAttribute("data-m-price-min") || "";
+        const rawMax = chip.getAttribute("data-m-price-max") || "";
+        const chipRule = smartSearch ? smartSearch.resolveUiPriceFilter(rawMin, rawMax) : null;
+        const curRule = smartSearch
+          ? smartSearch.resolveUiPriceFilter(state.smart.priceMinRaw, state.smart.priceMaxRaw)
+          : null;
+        const same = Boolean(
+          curRule &&
+            chipRule &&
+            !curRule.isApprox &&
+            curRule.min === chipRule.min &&
+            curRule.max === chipRule.max
+        );
+        const fmtMin = chipRule && chipRule.min != null ? smartSearch.fmtVnd(chipRule.min) : "";
+        const fmtMax = chipRule && chipRule.max != null ? smartSearch.fmtVnd(chipRule.max) : "";
+        state.smart.priceMinRaw = same ? "" : fmtMin;
+        state.smart.priceMaxRaw = same ? "" : fmtMax;
         $("mSmartPriceMin").value = state.smart.priceMinRaw;
         $("mSmartPriceMax").value = state.smart.priceMaxRaw;
         renderSearchResults(true);

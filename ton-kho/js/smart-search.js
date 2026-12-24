@@ -696,8 +696,8 @@
       return (
         prefix +
         "~" +
-        fmtShortVnd(priceRule.target) +
-        " (" +
+        fmtVnd(priceRule.target) +
+        " đ (" +
         fmtVnd(priceRule.min) +
         " – " +
         fmtVnd(priceRule.max) +
@@ -716,6 +716,133 @@
     return "";
   }
 
+  /**
+   * Định dạng chuỗi số tiền đang gõ thành dạng có dấu phẩy phân tách hàng nghìn (VD: 4000000 -> 4,000,000),
+   * giữ nguyên vị trí con trỏ và vẫn cho phép gõ hậu tố tắt như 200k, 1.5tr, ~300,000.
+   */
+  function formatPriceInputString(rawValue, caretPos, isUserDecimalMode) {
+    const raw = String(rawValue == null ? "" : rawValue);
+    const caret = typeof caretPos === "number" ? caretPos : raw.length;
+    if (!raw) {
+      return { text: "", caret: 0, decimalMode: false };
+    }
+
+    // Nếu có chữ cái (k, tr, m, khoảng...) thì giữ nguyên để người dùng gõ tự nhiên
+    if (/[a-zA-ZÀ-ỹ]/.test(raw)) {
+      return { text: raw, caret, decimalMode: false };
+    }
+
+    // Nếu kết thúc bằng dấu chấm hoặc phẩy (VD: "1." hoặc "1," để chuẩn bị gõ "1.5tr") thì giữ nguyên
+    if (/[.,]\s*$/.test(raw)) {
+      return { text: raw, caret, decimalMode: true };
+    }
+
+    const matchPrefix = /^(\s*[~≈]?\s*)(.*)$/.exec(raw);
+    if (!matchPrefix) {
+      return { text: raw, caret, decimalMode: false };
+    }
+    const prefix = matchPrefix[1];
+    const body = matchPrefix[2];
+
+    // Nếu đang ở chế độ gõ số thập phân ngắn kiểu "1.5" hoặc "1,5" (chờ gõ thêm "tr")
+    if (/^\d{1,3}\.\d{1,2}$/.test(body) || (isUserDecimalMode && /^\d{1,3},\d{1,2}$/.test(body))) {
+      return { text: raw, caret, decimalMode: true };
+    }
+
+    // Chỉ xử lý khi phần thân thuần chữ số và dấu phân tách nhóm nghìn (phẩy, chấm, khoảng trắng)
+    if (!/^[\d.,\s]+$/.test(body)) {
+      return { text: raw, caret, decimalMode: false };
+    }
+
+    // Đếm số ký tự có nghĩa (tiền tố ~ + chữ số) nằm trước con trỏ hiện tại
+    let sigBeforeCaret = 0;
+    for (let i = 0; i < Math.min(caret, raw.length); i++) {
+      const ch = raw[i];
+      if (i < prefix.length) {
+        if (!/\s/.test(ch)) sigBeforeCaret++;
+      } else if (ch >= "0" && ch <= "9") {
+        sigBeforeCaret++;
+      }
+    }
+
+    const cleanPrefix = prefix.trim() ? prefix.trim() : "";
+    let digits = body.replace(/\D/g, "");
+    if (!digits) {
+      return { text: cleanPrefix, caret: cleanPrefix.length, decimalMode: false };
+    }
+
+    // Bỏ số 0 dư ở đầu (trừ khi chỉ gõ duy nhất số "0")
+    const trimmedDigits = digits.replace(/^0+(?=\d)/, "");
+    const leadingRemoved = digits.length - trimmedDigits.length;
+    digits = trimmedDigits;
+    const targetSig = Math.max(
+      cleanPrefix.length,
+      sigBeforeCaret - leadingRemoved
+    );
+
+    const formattedDigits = digits.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    const nextText = cleanPrefix + formattedDigits;
+
+    if (targetSig <= 0) {
+      return { text: nextText, caret: 0, decimalMode: false };
+    }
+
+    let seenSig = 0;
+    let nextCaret = nextText.length;
+    for (let i = 0; i < nextText.length; i++) {
+      const ch = nextText[i];
+      if (i < cleanPrefix.length || (ch >= "0" && ch <= "9")) {
+        seenSig++;
+        if (seenSig === targetSig) {
+          nextCaret = i + 1;
+          break;
+        }
+      }
+    }
+
+    return { text: nextText, caret: nextCaret, decimalMode: false };
+  }
+
+  /**
+   * Gắn bộ tự động phân tách hàng nghìn trực tiếp vào thẻ <input> giá tiền
+   * (hỗ trợ Backspace/Delete xuyên qua dấu phẩy mượt mà).
+   */
+  function attachPriceInputFormatter(inputEl, onValueChange) {
+    if (!inputEl) return;
+    let decimalMode = false;
+
+    inputEl.addEventListener("keydown", (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const start = inputEl.selectionStart;
+      const end = inputEl.selectionEnd;
+      if (start == null || start !== end) return;
+      const val = inputEl.value || "";
+      if (e.key === "Backspace" && start > 0 && val[start - 1] === "," && !decimalMode) {
+        inputEl.setSelectionRange(start - 1, start - 1);
+      } else if (e.key === "Delete" && start < val.length && val[start] === "," && !decimalMode) {
+        inputEl.setSelectionRange(start + 1, start + 1);
+      }
+    });
+
+    inputEl.addEventListener("input", () => {
+      const prevVal = inputEl.value;
+      const prevCaret = inputEl.selectionStart;
+      const res = formatPriceInputString(prevVal, prevCaret, decimalMode);
+      decimalMode = res.decimalMode;
+      if (res.text !== prevVal) {
+        inputEl.value = res.text;
+        try {
+          inputEl.setSelectionRange(res.caret, res.caret);
+        } catch {
+          // ignore on unsupported input types
+        }
+      }
+      if (typeof onValueChange === "function") {
+        onValueChange(inputEl.value);
+      }
+    });
+  }
+
   return {
     parseMoneyValue,
     resolveUiPriceFilter,
@@ -725,6 +852,8 @@
     matchesPriceRule,
     formatStockRuleLabel,
     formatPriceRuleLabel,
+    formatPriceInputString,
+    attachPriceInputFormatter,
     fmtVnd,
     fmtShortVnd
   };
