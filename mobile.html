@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./css/mobile-tokens.css?v=20261218e">
-  <link rel="stylesheet" href="./css/mobile.css?v=20261224a">
+  <link rel="stylesheet" href="./css/mobile.css?v=20261225a">
 </head>
 <body>
   <div id="mobileAppRoot" class="mobile-shell">
@@ -195,6 +195,8 @@
 
         <div id="collectionFilterRow" class="chip-scroll-row" style="padding-top:2px; padding-bottom:10px;">
           <button type="button" class="preset-chip active" data-bo-filter="">Tất cả (10,566)</button>
+          <button type="button" class="preset-chip" data-bo-filter="__DMSX_IN__">DMSX 2026 (Nhận SX)</button>
+          <button type="button" class="preset-chip" data-bo-filter="__DMSX_OUT__">Ngoài DMSX (Không SX)</button>
           <button type="button" class="preset-chip" data-open-external="1">+ SP ngoài ML</button>
           <button type="button" class="preset-chip" data-open-bulk="1">Dán danh sách MSP</button>
           <button type="button" class="preset-chip" data-bo-filter="CAME">Camellia</button>
@@ -420,6 +422,7 @@
     <div class="m-sheet">
       <div class="m-sheet-handle"></div>
       <h3 id="itemEditSheetTitle" class="m-sheet-title">Chỉnh sửa dòng hàng</h3>
+      <div id="itemEditDmsxNote" class="m-dmsx-line" style="margin:-4px 0 10px; display:none;"></div>
       <div class="grouped-panel" style="margin:0 0 14px;">
         <div class="photo-upload-row">
           <img id="mEditImgPreview" class="photo-upload-preview" src="" alt="Ảnh sản phẩm">
@@ -659,6 +662,7 @@
   <script src="./js/config.js?v=20261223b"></script>
   <script src="./js/header-asset.js?v=20261216d"></script>
   <script src="./js/products-data.js"></script>
+  <script src="./js/dmsx-2026.js?v=20261225a"></script>
   <script src="./js/sheets-api.js?v=20261224a"></script>
   <script src="./js/vendor/qrcode.min.js"></script>
   <script src="./js/vietqr.js?v=20261223b"></script>
@@ -666,6 +670,6 @@
   <script src="./js/vendor/exceljs.min.js"></script>
   <script src="./js/excel-exporter.js?v=20261223b"></script>
   <script src="./js/contract-handover.js?v=20261224a"></script>
-  <script src="./js/mobile-app.js?v=20261224a"></script>
+  <script src="./js/mobile-app.js?v=20261225a"></script>
 </body>
 </html>

@@ -51,6 +51,18 @@
     return "stock-num-zero";
   }
 
+  function getDmsxInfo(rawMsp, isExternal) {
+    return window.DMSX_2026
+      ? window.DMSX_2026.getInfo(rawMsp, { isExternal: Boolean(isExternal) })
+      : { valid: false, inDmsx: false, compactLabel: "", shortLabel: "", fullLabel: "", excelLabel: "" };
+  }
+
+  function renderDmsxBadge(rawMsp, compact, isExternal) {
+    return window.DMSX_2026
+      ? window.DMSX_2026.renderBadgeHtml(rawMsp, { compact: Boolean(compact), isExternal: Boolean(isExternal) })
+      : "";
+  }
+
   function openInventoryIdb() {
     return new Promise((resolve) => {
       if (!window.indexedDB) {
@@ -321,6 +333,7 @@
     let needNm = 0;
     let shortOrMissing = 0;
     let externalCount = 0;
+    let outDmsxCount = 0;
     const evalRows = [];
 
     const htmlRows = items.map((it, idx) => {
@@ -335,6 +348,7 @@
           stt: idx + 1,
           msp: mspRaw || "-",
           ten: itemName,
+          dmsx: "SP ngoài ML",
           qty,
           hnTT: 0,
           hnTA: 0,
@@ -359,10 +373,19 @@
 
       if (!found) {
         shortOrMissing++;
+        const missDmsx = getDmsxInfo(mspRaw, false);
+        if (missDmsx.valid && !missDmsx.inDmsx) outDmsxCount++;
+        const missDmsxBadge = renderDmsxBadge(mspRaw, true, false);
+        const missActionNote = missDmsx.valid
+          ? (missDmsx.inDmsx
+              ? '<div class="stock-dmsx-action is-in">Thuộc DMSX 2026 · Nhận đặt SX tiếp</div>'
+              : '<div class="stock-dmsx-action is-out">Ngoài DMSX 2026 · Không SX nữa</div>')
+          : "";
         evalRows.push({
           stt: idx + 1,
           msp: mspRaw || "-",
           ten: itemName,
+          dmsx: missDmsx.excelLabel || "-",
           qty,
           hnTT: 0,
           hnTA: 0,
@@ -374,16 +397,20 @@
         return (
           "<tr>" +
           `<td class="text-right">${idx + 1}</td>` +
-          `<td class="stock-code-cell">${escapeHtml(mspRaw || "-")}</td>` +
+          `<td class="stock-code-cell">${escapeHtml(mspRaw || "-")}${missDmsxBadge ? `<div class="stock-dmsx-wrap">${missDmsxBadge}</div>` : ""}</td>` +
           `<td>${escapeHtml(itemName)}</td>` +
           `<td class="text-right"><strong>${fmtNum(qty)}</strong></td>` +
           '<td class="text-right stock-num-zero">0 / 0</td>' +
           '<td class="text-right stock-num-zero">0 / 0</td>' +
           '<td class="stock-wh-detail">-</td>' +
-          '<td><span class="stock-badge stock-badge-danger">Không có mã trong tồn kho</span></td>' +
+          `<td><span class="stock-badge stock-badge-danger">Không có mã trong tồn kho</span>${missActionNote}</td>` +
           "</tr>"
         );
       }
+
+      const dmsxInfo = getDmsxInfo(found.msp, false);
+      if (dmsxInfo.valid && !dmsxInfo.inDmsx) outDmsxCount++;
+      const dmsxBadge = renderDmsxBadge(found.msp, true, false);
 
       const dupLines = countLinesByKey.get(found.key) || 1;
       const effectiveQty = dupLines > 1 ? totalReqByKey.get(found.key) : qty;
@@ -396,11 +423,18 @@
         ? found.nmBreakdown.map(formatWhTag).join(" · ")
         : "-";
       const dupNote = dupLines > 1 ? ` (gộp ${dupLines} dòng: ${fmtNum(effectiveQty)})` : "";
+      const shortActionHtml =
+        ev.bucket === "short" && dmsxInfo.valid
+          ? (dmsxInfo.inDmsx
+              ? '<div class="stock-dmsx-action is-in">Thuộc DMSX 2026 · Nhận đặt SX tiếp</div>'
+              : '<div class="stock-dmsx-action is-out">Ngoài DMSX 2026 · Không SX nữa</div>')
+          : "";
 
       evalRows.push({
         stt: idx + 1,
         msp: found.msp,
         ten: it.ten || found.ten || "-",
+        dmsx: dmsxInfo.excelLabel || "-",
         qty,
         hnTT: found.hnTT,
         hnTA: found.hnTA,
@@ -413,7 +447,7 @@
       return (
         "<tr>" +
         `<td class="text-right">${idx + 1}</td>` +
-        `<td class="stock-code-cell">${escapeHtml(found.msp)}</td>` +
+        `<td class="stock-code-cell">${escapeHtml(found.msp)}${dmsxBadge ? `<div class="stock-dmsx-wrap">${dmsxBadge}</div>` : ""}</td>` +
         `<td>${escapeHtml(it.ten || found.ten || "-")}` +
         (dupNote ? `<div class="stock-wh-detail">Lưu ý mã lặp trong BG${escapeHtml(dupNote)}</div>` : "") +
         "</td>" +
@@ -421,14 +455,15 @@
         `<td class="text-right"><span class="${numCls(found.hnTT)}">${fmtNum(found.hnTT)}</span> / <span class="${numCls(found.hnTA)}">${fmtNum(found.hnTA)}</span></td>` +
         `<td class="text-right"><span class="${numCls(found.nmTT)}">${fmtNum(found.nmTT)}</span> / <span class="${numCls(found.nmTA)}">${fmtNum(found.nmTA)}</span></td>` +
         `<td class="stock-wh-detail">${escapeHtml(nmText)}</td>` +
-        `<td><span class="${ev.cls}">${escapeHtml(ev.label)}</span></td>` +
+        `<td><span class="${ev.cls}">${escapeHtml(ev.label)}</span>${shortActionHtml}</td>` +
         "</tr>"
       );
     });
 
     lastEvalRows = evalRows;
     summaryEl.textContent =
-      `Đang kiểm ${fmtNum(items.length)} dòng (căn cứ theo Tồn ảo) · Đủ tại HN: ${fmtNum(okHn)} · Điều thêm NM: ${fmtNum(needNm)} · Thiếu tồn ảo / Chưa có mã: ${fmtNum(shortOrMissing)}` +
+      `Đang kiểm ${fmtNum(items.length)} dòng (theo Tồn ảo) · Đủ HN: ${fmtNum(okHn)} · Điều NM: ${fmtNum(needNm)} · Thiếu / Chưa có: ${fmtNum(shortOrMissing)}` +
+      (outDmsxCount > 0 ? ` · Ngoài DMSX 2026: ${fmtNum(outDmsxCount)} mã` : "") +
       (externalCount > 0 ? ` · SP ngoài ML: ${fmtNum(externalCount)}` : "");
     tbody.innerHTML = htmlRows.join("");
   }
@@ -480,7 +515,7 @@
         if (!lastEvalRows.length) return;
         const clean = (v) => String(v == null ? "" : v).replace(/[\t\r\n]+/g, " ").trim();
         const lines = [
-          ["STT", "Mã Hàng", "Tên Hàng", "SL Báo Giá", "HN Tồn Thực", "HN Tồn Ảo", "NM Tồn Thực", "NM Tồn Ảo", "Chi Tiết Kho NM", "Đáp Ứng"].join("\t")
+          ["STT", "Mã Hàng", "Tên Hàng", "Danh Mục SX 2026", "SL Báo Giá", "HN Tồn Thực", "HN Tồn Ảo", "NM Tồn Thực", "NM Tồn Ảo", "Chi Tiết Kho NM", "Đáp Ứng"].join("\t")
         ];
         lastEvalRows.forEach((r) => {
           lines.push(
@@ -488,6 +523,7 @@
               r.stt,
               clean(r.msp),
               clean(r.ten),
+              clean(r.dmsx),
               r.qty,
               r.hnTT,
               r.hnTA,

@@ -3414,6 +3414,86 @@ details.terms-details[open] .terms-summary {
   color: var(--label-secondary);
 }
 
+/* =========================================================
+   DMSX 2026 INTERNAL PRODUCTION STATUS BADGES (Champagne Trace Light)
+   ========================================================= */
+.dmsx-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 0.705rem;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: 0.005em;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.dmsx-badge-in {
+  color: #1F8F63;
+  background: #DDF2E8;
+}
+
+.dmsx-badge-out {
+  color: #C0574F;
+  background: #F8E3E1;
+}
+
+.ac-title .dmsx-badge,
+#matchedPreviewText .dmsx-badge {
+  margin-left: 6px;
+}
+
+.dmsx-row-note {
+  margin-top: 3px;
+  padding-left: 2px;
+  line-height: 1.2;
+}
+
+.dmsx-row-note:empty {
+  display: none;
+}
+
+.dmsx-quote-summary {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.dmsx-quote-summary.is-ok {
+  color: #1F8F63;
+  background: #DDF2E8;
+}
+
+.dmsx-quote-summary.is-warn {
+  color: #C0574F;
+  background: #F8E3E1;
+}
+
+.stock-dmsx-wrap {
+  margin-top: 4px;
+}
+
+.stock-dmsx-action {
+  margin-top: 4px;
+  font-size: 0.73rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.stock-dmsx-action.is-in {
+  color: #1F8F63;
+}
+
+.stock-dmsx-action.is-out {
+  color: #C0574F;
+}
+
 /* Responsive Breakpoints for Workbench */
 .split-layout.with-side-preview .wb-customer-row-bottom,
 .split-layout.with-side-preview .wb-meta-nvkd-split {

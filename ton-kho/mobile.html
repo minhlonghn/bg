@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/mobile-tokens.css?v=20261218e">
-  <link rel="stylesheet" href="../css/mobile.css?v=20261224a">
+  <link rel="stylesheet" href="../css/mobile.css?v=20261225a">
 </head>
 <body>
   <div id="mobileAppRoot" class="mobile-shell">
@@ -115,6 +115,8 @@
 
         <div id="invScopeChips" class="chip-scroll-row" style="padding-top:2px; padding-bottom:10px;">
           <button type="button" class="preset-chip active" data-inv-scope="ALL">Gộp tất cả</button>
+          <button type="button" class="preset-chip" data-inv-scope="DMSX_IN">Nhận đặt SX (DMSX)</button>
+          <button type="button" class="preset-chip" data-inv-scope="DMSX_OUT">Ngoài DMSX (Không SX)</button>
           <button type="button" class="preset-chip" data-inv-scope="KHN">Kho Hà Nội</button>
           <button type="button" class="preset-chip" data-inv-scope="NM">Kho Nhà máy</button>
           <button type="button" class="preset-chip" data-inv-scope="TT_POS">Còn tồn thực</button>
@@ -353,10 +355,11 @@
   <div id="mToast" class="m-toast" role="status" aria-live="polite"></div>
 
   <script src="../js/products-data.js"></script>
+  <script src="../js/dmsx-2026.js?v=20261225a"></script>
   <script src="./js/config.js?v=20261215a"></script>
   <script src="./js/xlsx-parser.js?v=20261215a"></script>
   <script src="./js/sheets-sync.js?v=20261215a"></script>
   <script src="./js/smart-search.js?v=20261224b"></script>
-  <script src="./js/mobile-ton-kho.js?v=20261224b"></script>
+  <script src="./js/mobile-ton-kho.js?v=20261225a"></script>
 </body>
 </html>

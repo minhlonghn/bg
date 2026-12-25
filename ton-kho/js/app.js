@@ -487,6 +487,14 @@
     return null;
   }
 
+  function getDmsxInfo(rawMsp) {
+    return window.DMSX_2026 ? window.DMSX_2026.getInfo(rawMsp) : { valid: false, inDmsx: false, compactLabel: "", shortLabel: "", fullLabel: "", excelLabel: "" };
+  }
+
+  function renderDmsxBadge(rawMsp, compact) {
+    return window.DMSX_2026 ? window.DMSX_2026.renderBadgeHtml(rawMsp, { compact: Boolean(compact) }) : "";
+  }
+
   function looksLikeSkuToken(token) {
     const s = String(token || "").trim();
     if (s.length < 2 || s.length > 32) return false;
@@ -1121,6 +1129,8 @@
       const itemTA = state.view === "combined" ? item.totalTA : item.ta;
       const itemTT = state.view === "combined" ? item.totalTT : item.tt;
 
+      if (stockState === "DMSX_IN" && !getDmsxInfo(item.msp).inDmsx) continue;
+      if (stockState === "DMSX_OUT" && getDmsxInfo(item.msp).inDmsx) continue;
       if (stockState === "TT_POS" && itemTT <= 0) continue;
       if (stockState === "TA_POS" && itemTA <= 0) continue;
       if (stockState === "TT_POS_TA_NONPOS" && !(itemTT > 0 && itemTA <= 0)) continue;
@@ -1256,6 +1266,9 @@
       const priceBadge = shownPrice > 0
         ? '<span class="stock-card-price">' + escapeHtml(priceStr) + priceBadgeSuffix + "</span>"
         : "";
+      const dmsxBadgeCompact = renderDmsxBadge(it.msp, true);
+      const dmsxCellHtml = dmsxBadgeCompact ? '<div class="dmsx-cell-wrap">' + dmsxBadgeCompact + "</div>" : "";
+      const dmsxBadgeFull = renderDmsxBadge(it.msp, false);
 
       if (state.view === "combined") {
         const nmText = it.nmBreakdown.length
@@ -1270,6 +1283,7 @@
           '">' +
           '<td class="msp-code">' +
           escapeHtml(it.msp) +
+          dmsxCellHtml +
           "</td>" +
           '<td><span class="prod-name">' +
           escapeHtml(it.ten || "-") +
@@ -1313,6 +1327,7 @@
           "</tr>";
 
         const attrChips = [];
+        if (dmsxBadgeFull) attrChips.push(dmsxBadgeFull);
         if (it.bo) attrChips.push('<span class="stock-attr-chip">Bộ: ' + escapeHtml(it.bo) + "</span>");
         if (it.hoaVan) attrChips.push('<span class="stock-attr-chip">Hoa văn: ' + escapeHtml(it.hoaVan) + "</span>");
         if (it.dhGiuTon) attrChips.push('<span class="stock-attr-chip is-warn">Giữ đơn: ' + escapeHtml(it.dhGiuTon) + "</span>");
@@ -1343,6 +1358,7 @@
           '">' +
           '<td class="msp-code">' +
           escapeHtml(it.msp) +
+          dmsxCellHtml +
           "</td>" +
           '<td><span class="prod-name">' +
           escapeHtml(it.ten || "-") +
@@ -1380,7 +1396,9 @@
           "</td>" +
           "</tr>";
 
-        const hnChips = ['<span class="stock-attr-chip">Kho: ' + escapeHtml(it.kho || "KHN") + "</span>"];
+        const hnChips = [];
+        if (dmsxBadgeFull) hnChips.push(dmsxBadgeFull);
+        hnChips.push('<span class="stock-attr-chip">Kho: ' + escapeHtml(it.kho || "KHN") + "</span>");
         if (it.bo) hnChips.push('<span class="stock-attr-chip">Bộ: ' + escapeHtml(it.bo) + "</span>");
         if (it.hoaVan) hnChips.push('<span class="stock-attr-chip">Hoa văn: ' + escapeHtml(it.hoaVan) + "</span>");
         if (it.dhGiuTon) hnChips.push('<span class="stock-attr-chip is-warn">Giữ đơn: ' + escapeHtml(it.dhGiuTon) + "</span>");
@@ -1406,6 +1424,7 @@
           '">' +
           '<td class="msp-code">' +
           escapeHtml(it.msp) +
+          dmsxCellHtml +
           "</td>" +
           '<td><span class="prod-name">' +
           escapeHtml(it.ten || "-") +
@@ -1437,7 +1456,9 @@
           "</td>" +
           "</tr>";
 
-        const nmChips = ['<span class="stock-attr-chip">Kho: ' + escapeHtml(it.kho || "-") + "</span>"];
+        const nmChips = [];
+        if (dmsxBadgeFull) nmChips.push(dmsxBadgeFull);
+        nmChips.push('<span class="stock-attr-chip">Kho: ' + escapeHtml(it.kho || "-") + "</span>");
         if (it.bo) nmChips.push('<span class="stock-attr-chip">Bộ: ' + escapeHtml(it.bo) + "</span>");
         if (it.hoaVan) nmChips.push('<span class="stock-attr-chip">Hoa văn: ' + escapeHtml(it.hoaVan) + "</span>");
         if (diff !== 0) nmChips.push('<span class="stock-attr-chip is-warn">Lệch: ' + fmtNum(diff) + "</span>");
@@ -1503,8 +1524,14 @@
     probeImg.src = imgUrl;
 
     const pInfo = getProductPriceInfo(comb.msp);
+    const dmsxInfo = getDmsxInfo(comb.msp);
     const specs = [
-      ["Mã sản phẩm", comb.msp],
+      ["Mã sản phẩm", escapeHtml(comb.msp), true],
+      [
+        "Danh mục SX 2026",
+        renderDmsxBadge(comb.msp, false) || escapeHtml(dmsxInfo.fullLabel || "-"),
+        true
+      ],
       ["Bộ sản phẩm", comb.bo || "-"],
       ["Hoa văn", comb.hoaVan || "-"],
       ["Đơn vị tính", comb.dvt || "-"],
@@ -1517,11 +1544,11 @@
     ];
     els.detailSpecsGrid.innerHTML = specs
       .map(
-        ([k, v]) =>
+        ([k, v, isRawHtml]) =>
           '<div class="spec-item"><span class="spec-key">' +
           escapeHtml(k) +
           '</span><span class="spec-val">' +
-          escapeHtml(v) +
+          (isRawHtml ? v : escapeHtml(v)) +
           "</span></div>"
       )
       .join("");
@@ -1757,6 +1784,7 @@
         "Mã Đã Dán",
         "Mã Khớp Kho",
         "Tên Sản Phẩm",
+        "Danh Mục SX 2026",
         "ĐVT",
         "Giá (+VAT)",
         "HN Tồn Thực (TT)",
@@ -1770,9 +1798,11 @@
 
     state.multiCodeRequested.forEach((req) => {
       const found = req.resolvedKey ? state.combinedMap.get(req.resolvedKey) : null;
-      const pInfo = getProductPriceInfo(found ? found.msp : req.rawCode);
+      const targetMsp = found ? found.msp : req.rawCode;
+      const pInfo = getProductPriceInfo(targetMsp);
+      const dmsxLbl = getDmsxInfo(targetMsp).excelLabel;
       if (!found) {
-        lines.push([sanitizeTsvCell(req.rawCode), "", "Không có trong tồn kho", "", pInfo.giaCoVat || "", 0, 0, 0, 0, "", 0].join("\t"));
+        lines.push([sanitizeTsvCell(req.rawCode), "", "Không có trong tồn kho", sanitizeTsvCell(dmsxLbl), "", pInfo.giaCoVat || "", 0, 0, 0, 0, "", 0].join("\t"));
       } else {
         const nmDetail = found.nmBreakdown.map((w) => formatWhEntryPlain(w)).join(" | ");
         lines.push(
@@ -1780,6 +1810,7 @@
             sanitizeTsvCell(req.rawCode),
             sanitizeTsvCell(found.msp),
             sanitizeTsvCell(found.ten),
+            sanitizeTsvCell(dmsxLbl),
             sanitizeTsvCell(found.dvt),
             pInfo.giaCoVat || "",
             found.hnTT,
@@ -2057,6 +2088,8 @@
           r.key && r.rawCode.toUpperCase() !== r.msp.toUpperCase()
             ? '<span class="prod-sub">Đã tự bù số 0 từ: ' + escapeHtml(r.rawCode) + "</span>"
             : "";
+        const dmsxCell = renderDmsxBadge(r.msp, true);
+        const dmsxWrap = dmsxCell ? '<div class="dmsx-cell-wrap">' + dmsxCell + "</div>" : "";
 
         if (anyCustomQty) {
           return (
@@ -2069,6 +2102,7 @@
             '<td class="msp-code">' +
             escapeHtml(r.msp) +
             codeNote +
+            dmsxWrap +
             "</td>" +
             "<td>" +
             escapeHtml(r.ten) +
@@ -2120,6 +2154,7 @@
           '<td class="msp-code">' +
           escapeHtml(r.msp) +
           codeNote +
+          dmsxWrap +
           "</td>" +
           "<td>" +
           escapeHtml(r.ten) +
@@ -2181,18 +2216,20 @@
   function copyBatchFullTableToExcel() {
     if (!state.batchResults.length) return;
     const headers = state.batchHasCustomQty
-      ? ["Mã Đã Dán", "Mã Chuẩn", "Tên Sản Phẩm", "Giá (+VAT)", "SL Cần", "HN Tồn Thực", "HN Tồn Ảo", "NM Tồn Thực", "NM Tồn Ảo", "Chi Tiết Kho NM", "Tổng Tồn Thực", "Đáp Ứng"]
-      : ["Mã Đã Dán", "Mã Chuẩn", "Tên Sản Phẩm", "Giá (+VAT)", "HN Tồn Thực", "HN Tồn Ảo", "NM Tồn Thực", "NM Tồn Ảo", "Chi Tiết Kho NM", "Tổng Tồn Thực"];
+      ? ["Mã Đã Dán", "Mã Chuẩn", "Tên Sản Phẩm", "Danh Mục SX 2026", "Giá (+VAT)", "SL Cần", "HN Tồn Thực", "HN Tồn Ảo", "NM Tồn Thực", "NM Tồn Ảo", "Chi Tiết Kho NM", "Tổng Tồn Thực", "Đáp Ứng"]
+      : ["Mã Đã Dán", "Mã Chuẩn", "Tên Sản Phẩm", "Danh Mục SX 2026", "Giá (+VAT)", "HN Tồn Thực", "HN Tồn Ảo", "NM Tồn Thực", "NM Tồn Ảo", "Chi Tiết Kho NM", "Tổng Tồn Thực"];
 
     const lines = [headers.join("\t")];
     state.batchResults.forEach((r) => {
       const totTT = r.totalTT != null ? r.totalTT : 0;
+      const dmsxLbl = getDmsxInfo(r.msp).excelLabel;
       if (state.batchHasCustomQty) {
         lines.push(
           [
             sanitizeTsvCell(r.rawCode),
             sanitizeTsvCell(r.key ? r.msp : ""),
             sanitizeTsvCell(r.ten),
+            sanitizeTsvCell(dmsxLbl),
             r.giaCoVat || "",
             r.reqQty != null ? r.reqQty : "",
             r.hnTT,
@@ -2210,6 +2247,7 @@
             sanitizeTsvCell(r.rawCode),
             sanitizeTsvCell(r.key ? r.msp : ""),
             sanitizeTsvCell(r.ten),
+            sanitizeTsvCell(dmsxLbl),
             r.giaCoVat || "",
             r.hnTT,
             r.hnTA,
@@ -2261,6 +2299,7 @@
       const headers = [
         "Mã Sản Phẩm",
         "Tên Sản Phẩm",
+        "Danh Mục SX 2026",
         "Bộ",
         "Hoa Văn",
         "ĐVT",
@@ -2275,6 +2314,7 @@
       const rows = state.filteredList.map((it) => [
         it.msp,
         it.ten,
+        getDmsxInfo(it.msp).excelLabel,
         it.bo,
         it.hoaVan,
         it.dvt,
@@ -2288,10 +2328,11 @@
       ]);
       downloadCsvFile("ton-kho-gop-" + dateTag + ".csv", headers, rows);
     } else if (state.view === "hn") {
-      const headers = ["Mã Sản Phẩm", "Tên Sản Phẩm", "Bộ", "Hoa Văn", "Kho", "CL", "ĐVT", csvPriceHeader, "Tồn Thực (TT)", "Tồn Ảo (TA)", "Dòng SP", "ĐH Giữ Tồn"];
+      const headers = ["Mã Sản Phẩm", "Tên Sản Phẩm", "Danh Mục SX 2026", "Bộ", "Hoa Văn", "Kho", "CL", "ĐVT", csvPriceHeader, "Tồn Thực (TT)", "Tồn Ảo (TA)", "Dòng SP", "ĐH Giữ Tồn"];
       const rows = state.filteredList.map((it) => [
         it.msp,
         it.ten,
+        getDmsxInfo(it.msp).excelLabel,
         it.bo,
         it.hoaVan,
         it.kho,
@@ -2305,10 +2346,11 @@
       ]);
       downloadCsvFile("ton-kho-ha-noi-" + dateTag + ".csv", headers, rows);
     } else {
-      const headers = ["Mã Sản Phẩm", "Tên Sản Phẩm", "Bộ", "Hoa Văn", "Kho Nhà Máy", "CL", csvPriceHeader, "Tồn Thực (Cột G)", "Tồn Ảo (Cột H)"];
+      const headers = ["Mã Sản Phẩm", "Tên Sản Phẩm", "Danh Mục SX 2026", "Bộ", "Hoa Văn", "Kho Nhà Máy", "CL", csvPriceHeader, "Tồn Thực (Cột G)", "Tồn Ảo (Cột H)"];
       const rows = state.filteredList.map((it) => [
         it.msp,
         it.ten,
+        getDmsxInfo(it.msp).excelLabel,
         it.bo,
         it.hoaVan,
         it.kho,
@@ -2324,13 +2366,14 @@
   function exportBatchResultsCsv() {
     if (!state.batchResults.length) return;
     const headers = state.batchHasCustomQty
-      ? ["Mã Đã Dán", "Mã Chuẩn", "Tên Sản Phẩm", "Giá (+VAT)", "SL Cần", "HN Tồn Thực", "HN Tồn Ảo", "NM Tồn Thực", "NM Tồn Ảo", "Chi Tiết Kho NM", "Tổng Tồn Thực", "Kết Luận"]
-      : ["Mã Đã Dán", "Mã Chuẩn", "Tên Sản Phẩm", "Giá (+VAT)", "HN Tồn Thực", "HN Tồn Ảo", "NM Tồn Thực", "NM Tồn Ảo", "Chi Tiết Kho NM", "Tổng Tồn Thực"];
+      ? ["Mã Đã Dán", "Mã Chuẩn", "Tên Sản Phẩm", "Danh Mục SX 2026", "Giá (+VAT)", "SL Cần", "HN Tồn Thực", "HN Tồn Ảo", "NM Tồn Thực", "NM Tồn Ảo", "Chi Tiết Kho NM", "Tổng Tồn Thực", "Kết Luận"]
+      : ["Mã Đã Dán", "Mã Chuẩn", "Tên Sản Phẩm", "Danh Mục SX 2026", "Giá (+VAT)", "HN Tồn Thực", "HN Tồn Ảo", "NM Tồn Thực", "NM Tồn Ảo", "Chi Tiết Kho NM", "Tổng Tồn Thực"];
     const rows = state.batchResults.map((r) => {
       const totTT = r.totalTT != null ? r.totalTT : 0;
+      const dmsxLbl = getDmsxInfo(r.msp).excelLabel;
       return state.batchHasCustomQty
-        ? [r.rawCode, r.key ? r.msp : "", r.ten, r.giaCoVat || "", r.reqQty != null ? r.reqQty : "", r.hnTT, r.hnTA, r.nmTT, r.nmTA, r.nmPlain, totTT, r.statusLabel]
-        : [r.rawCode, r.key ? r.msp : "", r.ten, r.giaCoVat || "", r.hnTT, r.hnTA, r.nmTT, r.nmTT != null ? r.nmTA : 0, r.nmPlain, totTT];
+        ? [r.rawCode, r.key ? r.msp : "", r.ten, dmsxLbl, r.giaCoVat || "", r.reqQty != null ? r.reqQty : "", r.hnTT, r.hnTA, r.nmTT, r.nmTA, r.nmPlain, totTT, r.statusLabel]
+        : [r.rawCode, r.key ? r.msp : "", r.ten, dmsxLbl, r.giaCoVat || "", r.hnTT, r.hnTA, r.nmTT, r.nmTT != null ? r.nmTA : 0, r.nmPlain, totTT];
     });
     downloadCsvFile("tra-nhanh-nhieu-ma-ton-kho.csv", headers, rows);
   }

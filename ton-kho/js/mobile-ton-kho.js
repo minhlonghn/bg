@@ -262,6 +262,14 @@
     return mapped ? state.combinedMap.get(mapped) || null : null;
   }
 
+  function getDmsxInfo(rawMsp) {
+    return window.DMSX_2026 ? window.DMSX_2026.getInfo(rawMsp) : { valid: false, inDmsx: false, compactLabel: "", shortLabel: "", fullLabel: "" };
+  }
+
+  function renderDmsxBadge(rawMsp, compact) {
+    return window.DMSX_2026 ? window.DMSX_2026.renderBadgeHtml(rawMsp, { compact: Boolean(compact) }) : "";
+  }
+
   /* ------------------------------------------------------------------------
      RENDER CHAMPAGNE TRACE ACROSS WAREHOUSES
      ------------------------------------------------------------------------ */
@@ -529,7 +537,9 @@
         if (scope === "NM" && c.nmTT <= 0 && c.nmTA <= 0) continue;
         if (scope === "TT_POS" && c.totalTT <= 0) continue;
         if (scope === "HOLDING" && c.totalTT === c.totalTA) continue;
-        if (!["ALL", "KHN", "NM", "TT_POS", "HOLDING"].includes(scope)) {
+        if (scope === "DMSX_IN" && !getDmsxInfo(c.msp).inDmsx) continue;
+        if (scope === "DMSX_OUT" && getDmsxInfo(c.msp).inDmsx) continue;
+        if (!["ALL", "KHN", "NM", "TT_POS", "HOLDING", "DMSX_IN", "DMSX_OUT"].includes(scope)) {
           if (!c.warehouses.some((w) => w.kho === scope && (w.tt > 0 || w.ta > 0))) continue;
         }
 
@@ -611,6 +621,7 @@
         const statusCls = c.totalTT > 0 ? "status-tag-ok" : "status-tag-warn";
         const statusTxt = c.totalTT > 0 ? `Thực ${fmtNum(c.totalTT)}` : "Hết TT";
         const effPrice = getItemEffectivePrice(c);
+        const dmsxBadge = renderDmsxBadge(c.msp, false);
         return `
           <div class="item-row" data-inv-msp="${esc(c.key)}" style="cursor:pointer;">
             <div class="item-row-top">
@@ -618,6 +629,7 @@
               <div class="row-main">
                 <div class="row-name">${esc(c.ten || c.msp)}</div>
                 <div class="row-sub tabular">${esc(c.msp)}${c.bo ? " · " + esc(c.bo) : ""}${effPrice > 0 ? ` · ${fmtNum(effPrice)} ₫ (${vatTag})` : ""}</div>
+                ${dmsxBadge ? `<div class="m-dmsx-line">${dmsxBadge}</div>` : ""}
                 <div class="row-sub tabular" style="margin-top:4px; color:var(--ink-primary); white-space:normal;">HN: <strong>${fmtNum(c.hnTT)}</strong>/${fmtNum(c.hnTA)} · NM: <strong>${fmtNum(c.nmTT)}</strong>/${fmtNum(c.nmTA)}</div>
               </div>
               <div class="row-right tabular">
@@ -694,12 +706,14 @@
     panel.innerHTML = results
       .map((r, idx) => {
         if (!r.item) {
+          const missDmsx = renderDmsxBadge(r.code, false);
           return `
             <div class="item-row">
               <div class="item-row-top">
                 <div class="row-main">
                   <div class="row-name">${esc(r.code)}</div>
                   <div class="row-sub">Không có trong bảng tồn kho hiện tại</div>
+                  ${missDmsx ? `<div class="m-dmsx-line">${missDmsx}</div>` : ""}
                 </div>
                 <span class="status-tag-warn">0 tồn</span>
               </div>
@@ -707,12 +721,14 @@
         }
         const c = r.item;
         const enough = c.totalTT >= r.reqQty;
+        const dmsxBadge = renderDmsxBadge(c.msp, false);
         return `
           <div class="item-row" data-inv-msp="${esc(c.key)}" style="cursor:pointer;">
             <div class="item-row-top">
               <div class="row-main">
                 <div class="row-name">#${idx + 1} · ${esc(c.ten || c.msp)}</div>
                 <div class="row-sub tabular">${esc(c.msp)} · Cần ${fmtNum(r.reqQty)}</div>
+                ${dmsxBadge ? `<div class="m-dmsx-line">${dmsxBadge}</div>` : ""}
                 <div class="row-sub tabular" style="color:var(--ink-primary); margin-top:3px;">HN: ${fmtNum(c.hnTT)}/${fmtNum(c.hnTA)} · NM: ${fmtNum(c.nmTT)}/${fmtNum(c.nmTA)}</div>
               </div>
               <div class="row-right tabular">
@@ -979,9 +995,11 @@
       }
       if (!state.batchResults.length) return;
       const lines = state.batchResults.map((r, i) => {
-        if (!r.item) return `${i + 1}. ${r.code}: 0 tồn`;
+        const dmsx = getDmsxInfo(r.item ? r.item.msp : r.code);
+        const sxTag = dmsx.valid ? ` [${dmsx.compactLabel}]` : "";
+        if (!r.item) return `${i + 1}. ${r.code}: 0 tồn${sxTag}`;
         const c = r.item;
-        return `${i + 1}. ${c.ten || c.msp} (${c.msp}): HN ${c.hnTT}/${c.hnTA} · NM ${c.nmTT}/${c.nmTA} (Tổng TT: ${c.totalTT})`;
+        return `${i + 1}. ${c.ten || c.msp} (${c.msp}): HN ${c.hnTT}/${c.hnTA} · NM ${c.nmTT}/${c.nmTA} (Tổng TT: ${c.totalTT})${sxTag}`;
       });
       try {
         await navigator.clipboard.writeText(lines.join("\n"));
@@ -1104,15 +1122,21 @@
           .filter(Boolean)
           .join(" · ");
 
-        $("invDetailWarehouses").innerHTML = item.warehouses
-          .map(
-            (w) => `
+        const dmsxBadge = renderDmsxBadge(item.msp, false);
+        const dmsxRowHtml = dmsxBadge
+          ? `<div class="kv-row"><span class="kv-label">Danh mục SX 2026</span><span>${dmsxBadge}</span></div>`
+          : "";
+        $("invDetailWarehouses").innerHTML =
+          dmsxRowHtml +
+          item.warehouses
+            .map(
+              (w) => `
             <div class="kv-row">
               <span class="kv-label">${esc(w.label)}</span>
               <span class="tabular" style="font-weight:600; color:var(--ink-primary);">Thực ${fmtNum(w.tt)} <span style="color:var(--ink-secondary); font-weight:400;">/ Ảo ${fmtNum(w.ta)}</span></span>
             </div>`
-          )
-          .join("");
+            )
+            .join("");
         $("invDetailBackdrop").classList.add("open");
       }
     });

@@ -397,6 +397,16 @@
     return key ? state.productMap.get(key) || null : null;
   }
 
+  function getDmsxInfo(rawMsp, isExternal) {
+    return window.DMSX_2026
+      ? window.DMSX_2026.getInfo(rawMsp, { isExternal: Boolean(isExternal) })
+      : { valid: false, inDmsx: false, compactLabel: "", shortLabel: "", fullLabel: "" };
+  }
+
+  function renderDmsxBadge(rawMsp, opts) {
+    return window.DMSX_2026 ? window.DMSX_2026.renderBadgeHtml(rawMsp, opts || {}) : "";
+  }
+
   function searchProducts(query, limit = 25) {
     const q = foldVi(query).trim();
     if (!q) return [];
@@ -934,10 +944,36 @@
       const repPart = q.tenNvkd ? `NV: ${q.tenNvkd}` : "Chưa điền NVKD";
       metaEl.textContent = `${q.soBg || "--"} · ${dmy} · ${repPart}`;
     }
+    const items = Array.isArray(q.items) ? q.items : [];
     const cntEl = $("productCountBadge");
     if (cntEl) {
-      const n = Array.isArray(q.items) ? q.items.length : 0;
-      cntEl.textContent = `${n} dòng`;
+      cntEl.textContent = `${items.length} dòng`;
+    }
+    const dmsxSumEl = $("dmsxQuoteSummaryBadge");
+    if (dmsxSumEl) {
+      let mlCount = 0;
+      let outCount = 0;
+      items.forEach((it) => {
+        const info = getDmsxInfo(it && it.msp, it && it.isExternal);
+        if (info.valid) {
+          mlCount++;
+          if (!info.inDmsx) outCount++;
+        }
+      });
+      if (mlCount === 0) {
+        dmsxSumEl.hidden = true;
+        dmsxSumEl.textContent = "";
+      } else if (outCount > 0) {
+        dmsxSumEl.hidden = false;
+        dmsxSumEl.className = "dmsx-quote-summary is-warn input-tabular";
+        dmsxSumEl.textContent = `Lưu ý: ${outCount}/${mlCount} mã ngoài DMSX 2026 (Không SX nữa)`;
+        dmsxSumEl.title = "Các mã ngoài DMSX 2026 chỉ bán tồn hiện có, không nhận đặt sản xuất tiếp";
+      } else {
+        dmsxSumEl.hidden = false;
+        dmsxSumEl.className = "dmsx-quote-summary is-ok input-tabular";
+        dmsxSumEl.textContent = `DMSX 2026: ${mlCount}/${mlCount} mã nhận đặt SX`;
+        dmsxSumEl.title = "Tất cả mã Minh Long trong báo giá đều thuộc DMSX 2026 (nhận đặt sản xuất tiếp)";
+      }
     }
   }
 
@@ -1028,6 +1064,7 @@
         const unknownClass = !isExt && item.msp && item.matched === false ? " msp-unknown" : "";
         const extRowClass = isExt ? ' class="row-external"' : "";
         const extBadgeHtml = isExt ? '<br><span class="ext-row-badge" title="Sản phẩm ngoài danh mục Minh Long">Ngoài ML</span>' : "";
+        const dmsxRowHtml = renderDmsxBadge(item.msp, { compact: true, isExternal: isExt });
         const thumbClasses = [
           "thumb-box",
           hasCustom ? "has-custom" : "",
@@ -1054,6 +1091,7 @@
             <td class="cell-stt">${idx + 1}${extBadgeHtml}</td>
             <td>
               <input type="text" class="cell-input${unknownClass}" data-field="msp" value="${escapeHtml(item.msp)}" placeholder="${isExt ? "Mã (tùy chọn)" : "Mã SP"}" title="${isExt ? "Mã SP tự đặt (tùy chọn) hoặc nhập mã Minh Long + Enter để tra" : "Nhập mã SP rồi Enter để tự điền"}">
+              <div class="dmsx-row-note" data-dmsx-note>${dmsxRowHtml}</div>
             </td>
             <td>
               <input type="text" class="cell-input" data-field="tenB2b" value="${escapeHtml(b2bTitle)}" placeholder="${isExt ? "Nhập tên SP ngoài Minh Long..." : "VD: Bộ trà 0.5 L - Camellia - Chỉ vàng"}">
@@ -1155,6 +1193,7 @@
           <td class="cell-stt">${idx + 1}${extBadgeHtml}</td>
           <td>
             <input type="text" class="cell-input${unknownClass}" data-field="msp" value="${escapeHtml(item.msp)}" placeholder="${isExt ? "Mã (tùy chọn)" : "Mã SP"}" title="${isExt ? "Mã SP tự đặt (tùy chọn) hoặc nhập mã Minh Long + Enter để tra" : "Nhập mã SP rồi Enter để tự điền"}">
+            <div class="dmsx-row-note" data-dmsx-note>${dmsxRowHtml}</div>
           </td>
           <td>
             <input type="text" class="cell-input" data-field="ten" value="${escapeHtml(item.ten)}" placeholder="${isExt ? "Nhập tên SP ngoài Minh Long..." : "Tên hàng"}">
@@ -1270,9 +1309,10 @@
 
     if (exact) {
       const imgUrl = tpl.getImageUrl(exact.msp, state.settings.image_url_template);
+      const exactDmsx = renderDmsxBadge(exact.msp, { compact: false });
       $("matchedPreviewImg").src = imgUrl;
       $("matchedPreviewImg").style.display = "block";
-      $("matchedPreviewText").innerHTML = `<b>${escapeHtml(exact.msp)}</b> · ${escapeHtml(exact.ten)} (${escapeHtml(exact.bo)} / ${escapeHtml(exact.hoaVan)}) • Giá lẻ: <b>${tpl.fmtMoney(exact.gia)}</b> đ`;
+      $("matchedPreviewText").innerHTML = `<b>${escapeHtml(exact.msp)}</b> · ${escapeHtml(exact.ten)} (${escapeHtml(exact.bo)} / ${escapeHtml(exact.hoaVan)}) • Giá lẻ: <b>${tpl.fmtMoney(exact.gia)}</b> đ${exactDmsx}`;
       matchedBar.classList.add("visible");
     } else {
       matchedBar.classList.remove("visible");
@@ -1294,11 +1334,12 @@
     box.innerHTML = matches
       .map((p, i) => {
         const imgUrl = tpl.getImageUrl(p.msp, imgTpl);
+        const acDmsx = renderDmsxBadge(p.msp, { compact: false });
         return `
         <div class="ac-item${i === 0 ? " active" : ""}" role="option" aria-selected="${i === 0 ? "true" : "false"}" data-ac-idx="${i}">
           <img class="ac-thumb" src="${escapeHtml(imgUrl)}" referrerpolicy="no-referrer" alt="" onerror="this.style.visibility='hidden'">
           <div>
-            <div class="ac-title"><span class="ac-code">${escapeHtml(p.msp)}</span> · ${escapeHtml(p.ten)}</div>
+            <div class="ac-title"><span class="ac-code">${escapeHtml(p.msp)}</span> · ${escapeHtml(p.ten)}${acDmsx}</div>
             <div class="ac-meta">Bộ: ${escapeHtml(p.bo || "-")} • Hoa văn: ${escapeHtml(p.hoaVan || "-")} • ĐVT: ${escapeHtml(p.dvt)}</div>
           </div>
           <div class="ac-price">${tpl.fmtMoney(p.gia)}</div>
@@ -2447,6 +2488,12 @@
         item.tenB2b = tpl.composeB2bProductName(Object.assign({}, item, { tenB2b: "" }));
       } else {
         item[field] = e.target.value;
+        if (field === "msp") {
+          const noteEl = tr.querySelector("[data-dmsx-note]");
+          if (noteEl) {
+            noteEl.innerHTML = renderDmsxBadge(item.msp, { compact: true, isExternal: Boolean(item.isExternal) });
+          }
+        }
       }
 
       if (state.quote.quoteType === "b2b") {

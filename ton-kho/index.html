@@ -35,7 +35,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/desktop-tokens.css?v=20261218j">
-  <link rel="stylesheet" href="./css/styles.css?v=20261224a">
+  <link rel="stylesheet" href="./css/styles.css?v=20261225a">
 </head>
 <body>
   <!-- Kéo thả file toàn trang -->
@@ -237,7 +237,9 @@
           </select>
 
           <select id="stockStateFilter" class="select" aria-label="Lọc theo trạng thái tồn">
-            <option value="ALL">Tất cả mức tồn</option>
+            <option value="ALL">Tất cả mức tồn &amp; DMSX</option>
+            <option value="DMSX_IN">DMSX 2026 · Nhận đặt SX</option>
+            <option value="DMSX_OUT">Ngoài DMSX 2026 · Không SX nữa</option>
             <option value="TT_POS">Còn tồn thực (TT &gt; 0)</option>
             <option value="TA_POS">Còn tồn ảo dương (TA &gt; 0)</option>
             <option value="TT_POS_TA_NONPOS">Còn tồn thực nhưng tồn ảo &le; 0</option>
@@ -550,11 +552,12 @@
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
   <script src="../js/products-data.js"></script>
+  <script src="../js/dmsx-2026.js?v=20261225a"></script>
   <script src="./js/config.js?v=20261215a"></script>
   <script src="./js/gas-code.js?v=20261215a"></script>
   <script src="./js/xlsx-parser.js?v=20261215a"></script>
   <script src="./js/sheets-sync.js?v=20261215a"></script>
   <script src="./js/smart-search.js?v=20261224b"></script>
-  <script src="./js/app.js?v=20261224b"></script>
+  <script src="./js/app.js?v=20261225a"></script>
 </body>
 </html>

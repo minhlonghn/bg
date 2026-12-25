@@ -1516,3 +1516,37 @@ textarea {
   opacity: 1;
   transform: translateX(-50%) translateY(0);
 }
+
+/* --------------------------------------------------------------------------
+   DMSX 2026 PRODUCTION STATUS BADGES (Champagne Trace Light)
+   -------------------------------------------------------------------------- */
+.dmsx-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.005em;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.dmsx-badge-in {
+  color: #1F8F63;
+  background: #DDF2E8;
+}
+
+.dmsx-badge-out {
+  color: #C0574F;
+  background: #F8E3E1;
+}
+
+.m-dmsx-line {
+  margin-top: 3px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}

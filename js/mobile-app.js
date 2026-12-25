@@ -286,6 +286,18 @@
     return FALLBACK_SVG_LIGHT;
   }
 
+  function getDmsxInfo(rawMsp, isExternal) {
+    return window.DMSX_2026
+      ? window.DMSX_2026.getInfo(rawMsp, { isExternal: Boolean(isExternal) })
+      : { valid: false, inDmsx: false, compactLabel: "", shortLabel: "", fullLabel: "" };
+  }
+
+  function renderDmsxBadge(rawMsp, compact, isExternal) {
+    return window.DMSX_2026
+      ? window.DMSX_2026.renderBadgeHtml(rawMsp, { compact: Boolean(compact), isExternal: Boolean(isExternal) })
+      : "";
+  }
+
   function syncAdminUiState() {
     state.isAdmin = Boolean(api && api.isAdminLoggedIn());
     const pill = $("btnAdminPill");
@@ -597,6 +609,7 @@
           const extTag = isExt ? `<span class="ext-pill-tag">Ngoài ML</span>` : "";
           const codePart = r.msp ? escapeHtml(r.msp) + " · " : "";
           const vatTag = hideVat ? " (gộp VAT)" : "";
+          const dmsxBadge = renderDmsxBadge(r.msp, false, isExt);
           return `
             <div class="item-row">
               <div class="item-row-top" data-edit-idx="${idx}" style="cursor:pointer;">
@@ -604,6 +617,7 @@
                 <div class="row-main">
                   <div class="row-name">${escapeHtml(r.displayName || r.ten || "Sản phẩm ngoài ML")}${extTag}</div>
                   <div class="row-sub tabular">${codePart}ĐG ${tpl.fmtMoney(unitPrice)} ₫${vatTag}</div>
+                  ${dmsxBadge ? `<div class="m-dmsx-line">${dmsxBadge}</div>` : ""}
                 </div>
                 <span class="item-rank tabular">#${idx + 1}</span>
               </div>
@@ -661,6 +675,10 @@
     state.editingCustomImage = "";
 
     $("itemEditSheetTitle").textContent = "Thêm sản phẩm ngoài Minh Long";
+    if ($("itemEditDmsxNote")) {
+      $("itemEditDmsxNote").style.display = "none";
+      $("itemEditDmsxNote").innerHTML = "";
+    }
     $("mExtFieldsWrap").style.display = "block";
     $("mEditImgPreview").src = FALLBACK_SVG_LIGHT;
     $("btnClearEditImg").style.display = "none";
@@ -692,6 +710,11 @@
     $("itemEditSheetTitle").textContent = isExt
       ? "Sửa sản phẩm ngoài Minh Long"
       : `${item.ten} (${item.msp})`;
+    if ($("itemEditDmsxNote")) {
+      const editDmsx = renderDmsxBadge(item.msp, false, isExt);
+      $("itemEditDmsxNote").style.display = editDmsx ? "flex" : "none";
+      $("itemEditDmsxNote").innerHTML = editDmsx;
+    }
 
     $("mExtFieldsWrap").style.display = isExt ? "block" : "none";
     $("mEditImgPreview").src = getItemThumbSrc(item);
@@ -728,7 +751,13 @@
 
     const matches = [];
     for (const entry of state.searchIndex) {
-      if (boFilter && !entry.boUpper.includes(boFilter)) continue;
+      if (boFilter === "__DMSX_IN__") {
+        if (!getDmsxInfo(entry.item.msp, false).inDmsx) continue;
+      } else if (boFilter === "__DMSX_OUT__") {
+        if (getDmsxInfo(entry.item.msp, false).inDmsx) continue;
+      } else if (boFilter && !entry.boUpper.includes(boFilter)) {
+        continue;
+      }
       if (!tokens.length) {
         matches.push(entry.item);
       } else if (entry.mspUpper === qUpper || entry.mspUpper.startsWith(qUpper) || tokens.every((t) => entry.blob.includes(t))) {
@@ -763,6 +792,7 @@
         const imgUrl = tpl.getImageUrl(p.msp, state.settings.image_url_template);
         const inCartQty = cartMap.get(p.msp.toUpperCase()) || 0;
         const btnLabel = inCartQty > 0 ? `Đã chọn (${inCartQty})` : "+ Thêm";
+        const catDmsx = renderDmsxBadge(p.msp, false, false);
         return `
           <div class="item-row">
             <div class="item-row-top">
@@ -770,6 +800,7 @@
               <div class="row-main">
                 <div class="row-name">${escapeHtml(p.ten)}</div>
                 <div class="row-sub tabular">${escapeHtml(p.msp)}${p.bo ? " · " + escapeHtml(p.bo) : ""}</div>
+                ${catDmsx ? `<div class="m-dmsx-line">${catDmsx}</div>` : ""}
                 <div class="row-sub tabular" style="color:var(--ink-primary); font-weight:500; margin-top:3px;">${tpl.fmtMoney(p.gia)} ₫ / ${escapeHtml(p.dvt)}</div>
               </div>
               <button type="button" class="catalog-add-btn tabular ${inCartQty > 0 ? "in-cart" : ""}" data-add-msp="${escapeHtml(p.msp)}">${btnLabel}</button>
