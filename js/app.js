@@ -1717,6 +1717,7 @@
     const sysTrigger = $("sysMenuTrigger");
     const sysLabel = $("sysMenuLabel");
     const navLoanBtn = $("btnNavLoanManager");
+    const navQrcBtn = $("btnNavQrcSales");
     const saveQuoteBtn = $("btnSaveQuote");
     const excelBtn2 = $("btnExportExcel2");
     const excelBtn3 = $("btnExportExcel3");
@@ -1765,6 +1766,12 @@
     }
     if (navLoanBtn) {
       navLoanBtn.style.display = state.isAdmin ? "" : "none";
+    }
+    if (navQrcBtn) {
+      navQrcBtn.style.display = state.isAdmin ? "" : "none";
+      if ((window.location.hostname || "").toLowerCase() === "milo.ducanh.us") {
+        navQrcBtn.setAttribute("href", "/qrc/");
+      }
     }
     if (saveQuoteBtn) {
       saveQuoteBtn.style.display = state.isAdmin ? "" : "none";

@@ -2911,7 +2911,7 @@
 
   function syncLoanNavVisibility() {
     const btn = document.getElementById("btnNavLoanManager");
-    if (!btn) return;
+    const qrcBtn = document.getElementById("btnNavQrcSales");
     let isAdmin = false;
     try {
       const raw = localStorage.getItem("ml_admin_session_v1") || sessionStorage.getItem("ml_admin_session_v1");
@@ -2920,7 +2920,13 @@
     } catch {
       isAdmin = false;
     }
-    btn.style.display = isAdmin ? "" : "none";
+    if (btn) btn.style.display = isAdmin ? "" : "none";
+    if (qrcBtn) {
+      qrcBtn.style.display = isAdmin ? "" : "none";
+      if ((window.location.hostname || "").toLowerCase() === "milo.ducanh.us") {
+        qrcBtn.setAttribute("href", "/qrc/");
+      }
+    }
   }
 
   async function bootstrapApp() {

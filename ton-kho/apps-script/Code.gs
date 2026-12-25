@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Google Apps Script Web App Backend cho Ứng dụng Báo giá Minh Long I
  * Hướng dẫn triển khai:
  * 1. Mở Google Sheet -> Tiện ích mở rộng (Extensions) -> Apps Script
@@ -189,6 +189,29 @@ function doGet(e) {
       });
     }
 
+    if (action === "qrcPing") {
+      ensureAllQrcSheets_(ss);
+      var qrcSheet = ss.getSheetByName(QRC_SHEET_DATA);
+      return jsonResponse_({
+        ok: true,
+        qrcReady: true,
+        spreadsheetName: ss.getName(),
+        spreadsheetId: ss.getId(),
+        recordCount: qrcSheet ? Math.max(0, qrcSheet.getLastRow() - 1) : 0
+      });
+    }
+
+    if (action === "qrcBootstrap") {
+      var qrcInit = readQrcInitialData_(ss);
+      return jsonResponse_({
+        ok: true,
+        qrcReady: true,
+        spreadsheetName: ss.getName(),
+        records: qrcInit.records,
+        targets: qrcInit.targets
+      });
+    }
+
     if (action === "products") {
       return jsonResponse_({ ok: true, products: readProducts_(ss) });
     }
@@ -199,6 +222,11 @@ function doGet(e) {
 
     if (action === "settings") {
       return jsonResponse_({ ok: true, settings: readSettings_(ss) });
+    }
+
+    if (action === "customers") {
+      ensureCustomerSheet_(ss);
+      return jsonResponse_({ ok: true, customers: readCustomers_(ss) });
     }
 
     if (action === "image") {
@@ -221,13 +249,15 @@ function doGet(e) {
       return jsonResponse_({ ok: false, error: "HTTP " + code });
     }
 
-    // Default: bootstrap (trả về products, settings và lịch sử công khai đã ẩn báo giá riêng của Admin)
+    // Default: bootstrap (trả về products, settings, danh sách khách hàng và lịch sử công khai đã ẩn báo giá riêng của Admin)
+    ensureCustomerSheet_(ss);
     return jsonResponse_({
       ok: true,
       spreadsheetName: ss.getName(),
       products: readProducts_(ss),
       settings: readSettings_(ss),
-      quotes: readPublicQuotes_(ss)
+      quotes: readPublicQuotes_(ss),
+      customers: readCustomers_(ss)
     });
   } catch (err) {
     return jsonResponse_({ ok: false, error: err && err.message ? err.message : String(err) });
@@ -259,6 +289,18 @@ function doPost(e) {
     if (action === "saveQuote") {
       var saveRes = saveQuote_(ss, body.quote || {});
       return jsonResponse_({ ok: true, id: saveRes.id, createdNew: saveRes.createdNew });
+    }
+
+    if (action === "saveCustomer") {
+      var custLock = LockService.getScriptLock();
+      custLock.waitLock(25000);
+      try {
+        ensureCustomerSheet_(ss);
+        var savedCust = upsertCustomer_(ss, body.customer || {});
+        return jsonResponse_({ ok: true, customer: savedCust, customers: readCustomers_(ss) });
+      } finally {
+        custLock.releaseLock();
+      }
     }
 
     if (action === "deleteQuote") {
@@ -326,6 +368,65 @@ function doPost(e) {
       } finally {
         loanLock.releaseLock();
       }
+    }
+
+    if (action === "qrcAdminVerify") {
+      if (!verifyAdmin_(ss, body.password)) {
+        return jsonResponse_({ ok: false, unauthorized: true, error: "Mật khẩu Admin không đúng" });
+      }
+      ensureAllQrcSheets_(ss);
+      return jsonResponse_({
+        ok: true,
+        qrcReady: true,
+        spreadsheetName: ss.getName(),
+        sheetUrl: ss.getUrl()
+      });
+    }
+
+    if (action === "qrcImportPdf") {
+      if (!verifyAdmin_(ss, body.password)) {
+        return jsonResponse_({ ok: false, unauthorized: true, error: "Chỉ Admin mới có quyền thêm hoặc cập nhật phiếu xuất" });
+      }
+      var qrcImp = importQrcPdfRecords_(ss, body.rows || [], body.mode || "skip");
+      return jsonResponse_({
+        ok: true,
+        qrcReady: true,
+        added: qrcImp.added,
+        addedRows: qrcImp.addedRows,
+        skipped: qrcImp.skipped,
+        skippedPhieuCount: qrcImp.skippedPhieuCount,
+        data: qrcImp.data
+      });
+    }
+
+    if (action === "qrcToggleTinhDs") {
+      if (!verifyAdmin_(ss, body.password)) {
+        return jsonResponse_({ ok: false, unauthorized: true, error: "Chỉ Admin mới có quyền chỉnh sửa trạng thái tính doanh số" });
+      }
+      var qrcTog = toggleQrcTinhDoanhSo_(ss, body.rowIndex, body.newVal);
+      return jsonResponse_({
+        ok: true,
+        qrcReady: true,
+        success: qrcTog.success,
+        rowIndex: qrcTog.rowIndex,
+        newVal: qrcTog.newVal
+      });
+    }
+
+    if (action === "qrcSyncSummary") {
+      if (!verifyAdmin_(ss, body.password)) {
+        return jsonResponse_({ ok: false, unauthorized: true, error: "Chỉ Admin mới có quyền đồng bộ bảng tổng hợp" });
+      }
+      ensureAllQrcSheets_(ss);
+      syncQrcTongHopSheet_(ss);
+      var qrcSynced = readQrcInitialData_(ss);
+      return jsonResponse_({
+        ok: true,
+        qrcReady: true,
+        spreadsheetName: ss.getName(),
+        records: qrcSynced.records,
+        targets: qrcSynced.targets
+      });
     }
 
     if (action === "writeSheetBatch" || action === "finalizeUpdate") {
@@ -577,6 +678,11 @@ function saveQuote_(ss, q) {
   ];
 
   sheet.appendRow(rowValues);
+  try {
+    upsertCustomerFromQuote_(ss, q);
+  } catch (custErr) {
+    // Không làm gián đoạn lưu báo giá nếu tab KhachHang gặp lỗi phụ
+  }
   return { id: id, createdNew: createdNew };
 }
 
@@ -621,6 +727,229 @@ function upsertProduct_(ss, p) {
   }
   sheet.appendRow(rowValues);
   return msp;
+}
+
+// =========================================================
+// QUẢN LÝ KHÁCH HÀNG (CHUNG GOOGLE SHEET BÁO GIÁ)
+// Tab riêng biệt: KhachHang
+// =========================================================
+
+var CUSTOMER_SHEET = "KhachHang";
+
+var CUSTOMER_HEADERS = [
+  "ID",
+  "Tên Công Ty (ĐKKD)",
+  "Tên Trên Báo Giá",
+  "Mã Số Thuế",
+  "Địa Chỉ ĐKKD",
+  "SĐT Công Ty",
+  "Người Đại Diện",
+  "Chức Vụ",
+  "STK & Ngân Hàng",
+  "Người Liên Hệ",
+  "SĐT Liên Hệ",
+  "Địa Chỉ Giao Hàng / BG",
+  "NVKD Phụ Trách",
+  "Số BG Gần Nhất",
+  "Cập Nhật Lúc",
+  "Giấy Ủy Quyền"
+];
+
+function ensureCustomerSheet_(ss) {
+  var sheet = ensureInvSheet_(ss, CUSTOMER_SHEET, CUSTOMER_HEADERS);
+  if (sheet.getLastColumn() < CUSTOMER_HEADERS.length) {
+    sheet.getRange(1, 1, 1, CUSTOMER_HEADERS.length).setValues([CUSTOMER_HEADERS]);
+  }
+  var maxRows = Math.max(sheet.getMaxRows(), 2);
+  sheet.getRange(2, 1, maxRows - 1, 1).setNumberFormat("@");
+  sheet.getRange(2, 4, maxRows - 1, 1).setNumberFormat("@");
+  sheet.getRange(2, 6, maxRows - 1, 1).setNumberFormat("@");
+  sheet.getRange(2, 11, maxRows - 1, 1).setNumberFormat("@");
+  return sheet;
+}
+
+function normalizeCustomerKey_(str) {
+  return foldVi_(str).replace(/[^a-z0-9]/g, "");
+}
+
+function normalizeMstKey_(str) {
+  return String(str || "").replace(/[^0-9A-Za-z]/g, "").toUpperCase();
+}
+
+function readCustomers_(ss) {
+  var sheet = ensureCustomerSheet_(ss);
+  var lastRow = sheet.getLastRow();
+  if (lastRow < 2) return [];
+  var rows = sheet.getRange(2, 1, lastRow - 1, CUSTOMER_HEADERS.length).getDisplayValues();
+  var out = [];
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i];
+    var id = String(r[0] || "").trim();
+    var companyName = String(r[1] || "").trim();
+    var quoteName = String(r[2] || "").trim();
+    if (!id && !companyName && !quoteName) continue;
+    out.push({
+      id: id,
+      companyName: companyName,
+      quoteName: quoteName,
+      mst: String(r[3] || "").trim(),
+      address: String(r[4] || "").trim(),
+      phone: String(r[5] || "").trim(),
+      rep: String(r[6] || "").trim(),
+      position: String(r[7] || "").trim(),
+      bank: String(r[8] || "").trim(),
+      contactName: String(r[9] || "").trim(),
+      contactPhone: String(r[10] || "").trim(),
+      deliveryAddress: String(r[11] || "").trim(),
+      nvkd: String(r[12] || "").trim(),
+      lastQuoteNo: String(r[13] || "").trim(),
+      updatedAt: String(r[14] || "").trim(),
+      authDoc: String(r[15] || "").trim()
+    });
+  }
+  out.sort(function (a, b) {
+    return String(b.updatedAt || "").localeCompare(String(a.updatedAt || ""));
+  });
+  return out;
+}
+
+function pickNonEmpty_(incoming, existing) {
+  var val = incoming != null ? String(incoming).trim() : "";
+  return val ? val : String(existing != null ? existing : "").trim();
+}
+
+function upsertCustomer_(ss, input) {
+  var sheet = ensureCustomerSheet_(ss);
+  var src = input && typeof input === "object" ? input : {};
+  var companyName = String(src.companyName || src.quoteName || "").trim();
+  var quoteName = String(src.quoteName || src.companyName || "").trim();
+  if (!companyName && !quoteName) return null;
+
+  var reqId = String(src.id || "").trim();
+  var mstKey = normalizeMstKey_(src.mst);
+  var cKey = normalizeCustomerKey_(companyName);
+  var qKey = normalizeCustomerKey_(quoteName);
+  var nowIso = new Date().toISOString();
+
+  var lastRow = sheet.getLastRow();
+  var matchRowIdx = -1;
+  var existing = null;
+
+  if (lastRow >= 2) {
+    var rows = sheet.getRange(2, 1, lastRow - 1, CUSTOMER_HEADERS.length).getDisplayValues();
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      var rId = String(r[0] || "").trim();
+      var rCompKey = normalizeCustomerKey_(r[1]);
+      var rQuoteKey = normalizeCustomerKey_(r[2]);
+      var rMstKey = normalizeMstKey_(r[3]);
+
+      var isMatch = false;
+      if (mstKey && rMstKey && mstKey === rMstKey) {
+        isMatch = true;
+      } else if (reqId && rId && reqId === rId) {
+        isMatch = true;
+      } else if (cKey && (cKey === rCompKey || cKey === rQuoteKey)) {
+        isMatch = true;
+      } else if (qKey && (qKey === rCompKey || qKey === rQuoteKey)) {
+        isMatch = true;
+      }
+
+      if (isMatch) {
+        matchRowIdx = i + 2;
+        existing = {
+          id: rId,
+          companyName: r[1],
+          quoteName: r[2],
+          mst: r[3],
+          address: r[4],
+          phone: r[5],
+          rep: r[6],
+          position: r[7],
+          bank: r[8],
+          contactName: r[9],
+          contactPhone: r[10],
+          deliveryAddress: r[11],
+          nvkd: r[12],
+          lastQuoteNo: r[13],
+          updatedAt: r[14],
+          authDoc: r[15] || ""
+        };
+        break;
+      }
+    }
+  }
+
+  var merged = {
+    id: (existing && existing.id) || reqId || ("KH-" + Utilities.getUuid().slice(0, 8).toUpperCase()),
+    companyName: pickNonEmpty_(src.companyName, existing && existing.companyName) || quoteName,
+    quoteName: pickNonEmpty_(src.quoteName, existing && existing.quoteName) || companyName,
+    mst: pickNonEmpty_(src.mst, existing && existing.mst),
+    address: pickNonEmpty_(src.address, existing && existing.address),
+    phone: pickNonEmpty_(src.phone, existing && existing.phone),
+    rep: pickNonEmpty_(src.rep, existing && existing.rep),
+    position: pickNonEmpty_(src.position, existing && existing.position),
+    authDoc: src.authDoc != null ? String(src.authDoc).trim() : String((existing && existing.authDoc) || "").trim(),
+    bank: pickNonEmpty_(src.bank, existing && existing.bank),
+    contactName: pickNonEmpty_(src.contactName, existing && existing.contactName),
+    contactPhone: pickNonEmpty_(src.contactPhone, existing && existing.contactPhone),
+    deliveryAddress: pickNonEmpty_(src.deliveryAddress, existing && existing.deliveryAddress),
+    nvkd: pickNonEmpty_(src.nvkd, existing && existing.nvkd),
+    lastQuoteNo: pickNonEmpty_(src.lastQuoteNo, existing && existing.lastQuoteNo),
+    updatedAt: nowIso
+  };
+
+  var rowValues = [
+    "'" + merged.id,
+    merged.companyName,
+    merged.quoteName,
+    merged.mst ? ("'" + merged.mst) : "",
+    merged.address,
+    merged.phone ? ("'" + merged.phone) : "",
+    merged.rep,
+    merged.position,
+    merged.bank,
+    merged.contactName,
+    merged.contactPhone ? ("'" + merged.contactPhone) : "",
+    merged.deliveryAddress,
+    merged.nvkd,
+    merged.lastQuoteNo ? ("'" + merged.lastQuoteNo) : "",
+    merged.updatedAt,
+    merged.authDoc || ""
+  ];
+
+  if (matchRowIdx >= 2) {
+    sheet.getRange(matchRowIdx, 1, 1, CUSTOMER_HEADERS.length).setValues([rowValues]);
+  } else {
+    sheet.appendRow(rowValues);
+  }
+  SpreadsheetApp.flush();
+  return merged;
+}
+
+function upsertCustomerFromQuote_(ss, q) {
+  if (!q || typeof q !== "object") return null;
+  var legal = q.customerLegal && typeof q.customerLegal === "object" ? q.customerLegal : {};
+  var quoteName = String(q.tenKhachHang || "").trim();
+  var companyName = String(legal.companyName || quoteName || "").trim();
+  if (!companyName && !quoteName) return null;
+  return upsertCustomer_(ss, {
+    id: legal.id || "",
+    companyName: companyName,
+    quoteName: quoteName || companyName,
+    mst: legal.mst || "",
+    address: legal.address || "",
+    phone: legal.phone || "",
+    rep: legal.rep || "",
+    position: legal.position || "",
+    authDoc: legal.authDoc || "",
+    bank: legal.bank || "",
+    contactName: String(q.nguoiLienHe || "").trim(),
+    contactPhone: String(q.telKh || "").trim(),
+    deliveryAddress: String(q.diaChi || "").trim(),
+    nvkd: String(q.tenNvkd || "").trim(),
+    lastQuoteNo: String(q.soBg || "").trim()
+  });
 }
 
 // =========================================================
@@ -1120,4 +1449,554 @@ function parseLoanImageWithGemini_(ss, body) {
     }
   }
   throw new Error(lastErr);
+}
+
+// =========================================================
+// QUẢN LÝ DOANH SỐ NPP QRC (CHUNG GOOGLE SHEET BÁO GIÁ)
+// 3 tab riêng biệt: DATA_XUAT, TARGET, TONG_HOP_2026
+// =========================================================
+
+var QRC_SHEET_DATA = "DATA_XUAT";
+var QRC_SHEET_TARGET = "TARGET";
+var QRC_SHEET_SUMMARY = "TONG_HOP_2026";
+
+var QRC_DATA_HEADERS = [
+  "Ngày",
+  "Phiếu xuất",
+  "Mã SP",
+  "Tên sản phẩm",
+  "Bộ",
+  "Hoa văn",
+  "Số lượng",
+  "Đơn giá",
+  "Chiết khấu (%)",
+  "Tổng giá gồm VAT",
+  "Kho lấy",
+  "Có tính vào doanh số ko",
+  "Đơn hàng"
+];
+
+var QRC_DEFAULT_TARGETS = [
+  { tenThang: "Tháng 04/2026", thang: 4, nam: 2026, quy: "Quý 1", target: 2100000000 },
+  { tenThang: "Tháng 05/2026", thang: 5, nam: 2026, quy: "Quý 1", target: 1600000000 },
+  { tenThang: "Tháng 06/2026", thang: 6, nam: 2026, quy: "Quý 1", target: 1500000000 },
+  { tenThang: "Tháng 07/2026", thang: 7, nam: 2026, quy: "Quý 2", target: 1700000000 },
+  { tenThang: "Tháng 08/2026", thang: 8, nam: 2026, quy: "Quý 2", target: 2400000000 },
+  { tenThang: "Tháng 09/2026", thang: 9, nam: 2026, quy: "Quý 2", target: 3200000000 },
+  { tenThang: "Tháng 10/2026", thang: 10, nam: 2026, quy: "Quý 3", target: 2900000000 },
+  { tenThang: "Tháng 11/2026", thang: 11, nam: 2026, quy: "Quý 3", target: 3200000000 },
+  { tenThang: "Tháng 12/2026", thang: 12, nam: 2026, quy: "Quý 3", target: 6000000000 },
+  { tenThang: "Tháng 01/2027", thang: 1, nam: 2027, quy: "Quý 4", target: 6600000000 },
+  { tenThang: "Tháng 02/2027", thang: 2, nam: 2027, quy: "Quý 4", target: 1200000000 },
+  { tenThang: "Tháng 03/2027", thang: 3, nam: 2027, quy: "Quý 4", target: 2600000000 }
+];
+
+var QRC_INITIAL_NM_ORDER_MAP_ = {"PDLT083/2646":"DDLT0127/1025","CDLT0094/0426_1":"DDLT0127/1025","PDLT084/2646":"DDLT0127/1025","CDLT0095/0426_1":"DDLT0127/1025","PDLT106/2647":"DDLT0063/0426","CDLT0121/0426_1":"DDLT0063/0426","PDLT113/2648":"DDLT0980/0326","CDLT0122/0426_1":"DDLT0980/0326","PDLT121/2648":"DDLT0030/0426","CDLT0140/0426_1":"DDLT0030/0426","PDLT122/2648":"DDLT0107/0426","CDLT0133/0426_1":"DDLT0107/0426","PDLT123/2648":"DDLT0030/0426","CDLT0138/0426_1":"DDLT0030/0426","PDLT124/2648":"DDLT0107/0426","CDLT0131/0426_1":"DDLT0107/0426","PDLT386/264M":"DDLT0646/0426","CDLT0409/0426_1":"DDLT0646/0426","PDLT387/264M":"DDLT0503/0426","CDLT0408/0426_1":"DDLT0503/0426","PDLT388/264M":"DDLT0086/0426","CDLT0376/0426_1":"DDLT0086/0426","PDLT389/264M":"DDLT0270/0426","CDLT0377/0426_1":"DDLT0270/0426","PDLT390/264M":"DDLT0467/0426","CDLT0378/0426_1":"DDLT0467/0426","PDLT401/264N":"DDLT0698/0426","CDLT0470/0426_1":"DDLT0698/0426","PDLT402/264N":"DDLT0699/0426","CDLT0465/0426_1":"DDLT0699/0426","PDLT408/264N":"DDLT0799/0426","CDLT0453/0426_1":"DDLT0799/0426","PDLT409/264N":"DDLT0799/0426","CDLT0454/0426_1":"DDLT0799/0426","PDLT420/264N":"DDLT0698/0426","91-2026":"DDLT0698/0426","PDLT424/264N":"DDLT0549/0426","CDLT0495/0426_1":"DDLT0549/0426","PDLT426/264N":"DDLT0158/0426","CDLT0496/0426_1":"DDLT0158/0426","PHTK026/264Q":"XHTK033/0426","CHTK0021/0426_1":"XHTK033/0426","PHTK027/264Q":"XHTK034/0426","CHTK0029/0426_1":"XHTK034/0426","PHTK028/264R":"XHTK036/0426","CHTK0030/0426_1":"XHTK036/0426","PDLT017/2654":"DDLT0495/0426","CDLT0022/0526_1":"DDLT0495/0426","PDLT018/2654":"DDLT0467/0426","CDLT0021/0526_1":"DDLT0467/0426","PDLT019/2654":"DDLT0967/0426","CDLT0023/0526_1":"DDLT0967/0426","PDLT020/2654":"DDLT0698/0426","CDLT0533/0426_1":"DDLT0698/0426","PDLT021/2654":"DDLT0804/0426","CDLT0566/0426_1":"DDLT0804/0426","PDLT022/2654":"DDLT0804/0426","CDLT0567/0426_1":"DDLT0804/0426","PDLT023/2654":"DDLT0336/0426","CDLT0641/0426_1":"DDLT0336/0426","PDLT024/2654":"DDLT0803/0426","CDLT0634/0426_1":"DDLT0803/0426","PDLT025/2654":"DDLT0803/0426","CDLT0632/0426_1":"DDLT0803/0426","PDLT026/2654":"DDLT0803/0426","CDLT0629/0426_1":"DDLT0803/0426","PDLT027/2654":"DDLT0747/0426","CDLT0565/0426_1":"DDLT0747/0426","PDLT028/2654":"DDLT0967/0426","CDLT0671/0426_1":"DDLT0967/0426","PDLT036/2654":"DDLT0026/0526","CDLT0030/0526_1":"DDLT0026/0526","PDLT037/2654":"DDLT0026/0526","CDLT0029/0526_1":"DDLT0026/0526","PDLT145/265B":"DDLT0506/0426","CDLT0155/0526_1":"DDLT0506/0426","PDLT146/265B":"DDLT0831/0426","CDLT0154/0526_1":"DDLT0831/0426","PDLT148/265B":"DDLT0507/0426","CDLT0160/0526_1":"DDLT0507/0426","PDLT151/265B":"DDLT0328/0426","CDLT0167/0526_1":"DDLT0328/0426","PLMG008/265D":"XMLG013/0526","CMKL0010/0526_1":"XMLG013/0526","PDLT355/265L":"DDLT0387/0526","CDLT0382/0526_1":"DDLT0387/0526","PDLT360/265L":"DDLT0298/0526","CDLT0396/0526_1":"DDLT0298/0526","PDLT361/265L":"DDLT0452/0526","CDLT0398/0526_1":"DDLT0452/0526","PLMG003/265P":"XMLG028/0526","CMKL0021/0526_1":"XMLG028/0526","PDLT036/2663":"DDLT0474/0526","CDLT0030/0626_1":"DDLT0474/0526","PDLT051/2664":"DDLT0474/0526","CDLT0052/0626_1":"DDLT0474/0526","PLMG002/2663":"XMLG005/0626","CMKL0002/0626_1":"XMLG005/0626","PDLT270/266G":"DDLT0015/0626","CDLT0302/0626_1":"DDLT0015/0626","PDLT271/266G":"DDLT0540/0426","CDLT0303/0626_1":"DDLT0540/0426","PDLT272/266G":"DDLT0099/0626","CDLT0305/0626_1":"DDLT0099/0626","PDLT273/266G":"DDLT0279/0526","CDLT0307/0626_1":"DDLT0279/0526","PDLT292/266H":"DDLT0497/0626","CDLT0318/0626_1":"DDLT0497/0626","PDLT294/266H":"DDLT0026/0626","CDLT0321/0626_1":"DDLT0026/0626","PDLT295/266H":"DDLT0025/0626","CDLT0319/0626_1":"DDLT0025/0626","PDLT332/266K":"DDLT0829/0426","CDLT0360/0626_1":"DDLT0829/0426","PDLT333/266K":"DDLT0472/0526","CDLT0361/0626_1":"DDLT0472/0526","PDLT334/266K":"DDLT0026/0626","CDLT0372/0626_1":"DDLT0026/0626","PDLT335/266K":"DDLT0049/0526","CDLT0374/0626_1":"DDLT0049/0526","PDLT336/266K":"DDLT0048/0526","CDLT0375/0626_1":"DDLT0048/0526","PDLT337/266K":"DDLT0228/0626","CDLT0379/0626_1":"DDLT0228/0626","PDLT338/266K":"DDLT0737/0526","CDLT0380/0626_1":"DDLT0737/0526","PDLT339/266K":"DDLT0048/0526","CDLT0378/0626_1":"DDLT0048/0526","PDLT340/266K":"DDLT0048/0526","CDLT0376/0626_1":"DDLT0048/0526","PDLT023/266P":"DDLT0738/0526","CDLT0451/0626_1":"DDLT0738/0526","PDLT024/266P":"DDLT0738/0526","CDLT0450/0626_1":"DDLT0738/0526","PDLT025/266P":"DDLT0049/0526","CDLT0454/0626_1":"DDLT0049/0526","PDLT010/2671":"DDLT0628/0626","CDLT0623/0626_1":"DDLT0628/0626","PDLT012/2671":"DDLT0940/0626","CDLT0625/0626_1":"DDLT0940/0626","PDLT057/2673":"DDLT0734/0526","CDLT0636/0626_1":"DDLT0734/0526","PDLT058/2673":"DDLT0736/0526","CDLT0640/0626_1":"DDLT0736/0526","PDLT059/2673":"DDLT0387/0526","CDLT0639/0626_1":"DDLT0387/0526","PDLT060/2673":"DDLT0049/0526","CDLT0638/0626_1":"DDLT0049/0526","PDLT061/2673":"DDLT0734/0526","CDLT0635/0626_1":"DDLT0734/0526","PDLT062/2673":"DDLT0048/0526","CDLT0634/0626_1":"DDLT0048/0526","PDLT065/2673":"DDLT0963/0626","CDLT0060/0726_1":"DDLT0963/0626","PDLT075/2674":"DDLT0042/0726","CDLT0076/0726_1":"DDLT0042/0726","PDLT168/266W":"DDLT0938/0426","CDLT0508/0626_1":"DDLT0938/0426","PDLT169/266W":"DDLT0938/0426","CDLT0514/0626_1":"DDLT0938/0426","PDLT170/266W":"DDLT0938/0426","CDLT0516/0626_1":"DDLT0938/0426","PDLT177/267A":"DDLT0262/0726","CDLT0191/0726_1":"DDLT0262/0726","PDLT178/267A":"DDLT0567/0526","CDLT0193/0726_1":"DDLT0567/0526","PLNH005/2679":"DLNH009/0526","CLNH0008/0726_1":"DLNH009/0526","PLNH006/2679":"DLNH009/0526","CLNH0012/0726_1":"DLNH009/0526","PLNH007/2679":"DLNH009/0526","CLNH0010/0726_1":"DLNH009/0526","PLNH008/2679":"DLNH009/0526","CLNH0013/0726_1":"DLNH009/0526","PDLT364/267J":"DDLT0400/0726","CDLT0383/0726_1":"DDLT0400/0726","PDLT365/267J":"DDLT0321/0626","CDLT0384/0726_1":"DDLT0321/0626","PDLT378/267L":"DDLT0321/0626","CDLT0403/0726_1":"DDLT0321/0626","PLNH001/2683":"DLNH022/0726","CLNH0001/0826_1":"DLNH022/0726","PLNH018/268E":"DLNH002/0826","CLNH0019/0826_1":"DLNH002/0826","PDLT507/268T":"DDLT0175/0626","CDLT0544/0826_1":"DDLT0175/0626","PDLT508/268T":"DDLT0175/0626","CDLT0546/0826_1":"DDLT0175/0626","PDLT509/268T":"DDLT0175/0626","CDLT0547/0826_1":"DDLT0175/0626","PDLT510/268T":"DDLT0938/0426","CDLT0549/0826_1":"DDLT0938/0426","PDLT511/268T":"DDLT0938/0426","CDLT0550/0826_1":"DDLT0938/0426","PDLT512/268T":"DDLT0427/0726","CDLT0551/0826_1":"DDLT0427/0726","PDLT565/268V":"DDLT0048/0526","CDLT0606/0826_1":"DDLT0048/0526","PDLT571/268V":"DDLT0158/0726","CDLT0602/0826_1":"DDLT0158/0726","PDLT572/268V":"DDLT0673/0626","CDLT0614/0826_1":"DDLT0673/0626","PLNH032/268V":"DLNH025/0826","CLNH0038/0826_1":"DLNH025/0826","PLMG001/2693":"XMLG002/0926","CMKL0001/0926_1":"XMLG002/0926","PLMG010/2699":"XMLG016/0926","CMKL0010/0926_1":"XMLG016/0926","PLMG012/2699":"XMLG019/0926","CMKL0011/0926_1":"XMLG019/0926","PDLT294/269J":"DDLT0374/0926","CDLT0330/0926_1":"DDLT0374/0926","PDLT295/269J":"DDLT0438/0926","CDLT0334/0926_1":"DDLT0438/0926","PLNH013/269J":"DLNH045/0826","CLNH0016/0926_1":"DLNH045/0826","PDLT388/269R":"DDLT0765/0926","CDLT0449/0926_1":"DDLT0765/0926","PDLT400/269R":"DDLT0693/0926","CDLT0457/0926_1":"DDLT0693/0926","PDLT403/269R":"DDLT0693/0926","CDLT0461/0926_1":"DDLT0693/0926","PDLT413/269S":"DDLT0693/0926","CDLT0479/0926_1":"DDLT0693/0926","PHTK029/269R":"XHTK023/0926","CHTK0036/0926_1":"XHTK023/0926","PLMG020/269M":"XMLG035/0926","CMKL0021/0926_1":"XMLG035/0926","PLNH021/269N":"DLNH042/0826","CLNH0024/0926_1":"DLNH042/0826","PLNH026/269R":"DLNH043/0826","CLNH0025/0926_1":"DLNH043/0826","PLNH027/269R":"DLNH043/0826","CLNH0029/0926_1":"DLNH043/0826","PDLT018/26X1":"DDLT1207/0726","CDLT0018/1026_1":"DDLT1207/0726","PDLT024/26X2":"DDLT0693/0926","CDLT0530/0926_1":"DDLT0693/0926","PDLT025/26X2":"DDLT0693/0926","CDLT0027/1026_1":"DDLT0693/0926","PDLT027/26X2":"DDLT1007/0926","CDLT0029/1026_1":"DDLT1007/0926","PDLT504/269V":"DDLT0962/0726","CDLT0561/0926_1":"DDLT0962/0726","PDLT505/269V":"DDLT0962/0726","CDLT0531/0926_1":"DDLT0962/0726","PDLT507/269V":"DDLT0867/0926","CDLT0560/0926_1":"DDLT0867/0926","PDLT223/26XE":"DDLT0048/0526","CDLT0231/1026_1":"DDLT0048/0526","PHTK023/26XM":"XHTK044/1026","CHTK0028/1026_1":"XHTK044/1026","PDLT554/26XV":"DDLT0159/0726","CDLT0617/1026_1":"DDLT0159/0726","PDLT555/26XV":"DDLT0387/0526","CDLT0619/1026_1":"DDLT0387/0526","PDLT574/26XW":"DDLT0387/0526","CDLT0620/1026_1":"DDLT0387/0526","PDLT587/26XX":"DDLT0673/0626","CDLT0621/1026_1":"DDLT0673/0626","PHTK036/26XU":"XHTK058/1026","CHTK0054/1026_1":"XHTK058/1026","PLNH032/26XW":"DLNH007/1026","CLNH0036/1026_1":"DLNH007/1026","PLNH033/26XW":"DLNH007/1026","CLNH0035/1026_1":"DLNH007/1026","PDLT027/26Y3":"DDLT0952/1026","CDLT0027/1126_1":"DDLT0952/1026","PDLT077/26YA":"DDLT1063/1026","CDLT0176/1126_1":"DDLT1063/1026","PDLT078/26YA":"DDLT0244/1126","CDLT0178/1126_1":"DDLT0244/1126","PDLT086/26YB":"DDLT0244/1126","CDLT0201/1126_1":"DDLT0244/1126","PDLT088/26YB":"DDLT0244/1126","CDLT0214/1126_1":"DDLT0244/1126","PDLT151/26YD":"DDLT0037/1126","CDLT0263/1126_1":"DDLT0037/1126","PDLT161/26YE":"DDLT1063/1026","CDLT0281/1126_1":"DDLT1063/1026","PDLT162/26YE":"DDLT1063/1026","CDLT0283/1126_1":"DDLT1063/1026","PDLT163/26YE":"DDLT1063/1026","CDLT0284/1126_1":"DDLT1063/1026","PDLT164/26YE":"DDLT1063/1026","CDLT0287/1126_1":"DDLT1063/1026","PLNH014/26YE":"DLNH026/1026","CLNH0021/1126_1":"DLNH026/1026","PDLT187/26YG":"DDLT1064/1026","CDLT0314/1126_1":"DDLT1064/1026","PDLT188/26YG":"DDLT1063/1026","CDLT0312/1126_1":"DDLT1063/1026","PDLT201/26YG":"DDLT0516/1026","CDLT0318/1126_1":"DDLT0516/1026","PDLT213/26YG":"DDLT0049/1026","CDLT0335/1126_1":"DDLT0049/1026","PLNH018/26YJ":"DLNH007/1026","CLNH0026/1126_1":"DLNH007/1026"};
+
+function ensureQrcDataSheet_(ss) {
+  var shData = ss.getSheetByName(QRC_SHEET_DATA);
+  if (!shData) {
+    shData = ss.insertSheet(QRC_SHEET_DATA);
+    shData.getRange(1, 1, 1, QRC_DATA_HEADERS.length).setValues([QRC_DATA_HEADERS]);
+    shData.getRange(1, 1, 1, QRC_DATA_HEADERS.length).setFontWeight("bold");
+    shData.setFrozenRows(1);
+  } else if (shData.getLastRow() === 0) {
+    shData.getRange(1, 1, 1, QRC_DATA_HEADERS.length).setValues([QRC_DATA_HEADERS]);
+    shData.getRange(1, 1, 1, QRC_DATA_HEADERS.length).setFontWeight("bold");
+    shData.setFrozenRows(1);
+  }
+  return shData;
+}
+
+function ensureQrcTargetSheet_(ss) {
+  var shTarget = ss.getSheetByName(QRC_SHEET_TARGET);
+  if (!shTarget) {
+    shTarget = ss.insertSheet(QRC_SHEET_TARGET);
+    var rows = [["Tên Tháng", "Tháng", "Năm", "Quý", "Target Tháng (VNĐ)"]];
+    for (var i = 0; i < QRC_DEFAULT_TARGETS.length; i++) {
+      var t = QRC_DEFAULT_TARGETS[i];
+      rows.push([t.tenThang, t.thang, t.nam, t.quy, t.target]);
+    }
+    shTarget.getRange(1, 1, rows.length, 5).setValues(rows);
+    shTarget.getRange(1, 1, 1, 5).setFontWeight("bold");
+    shTarget.getRange(2, 5, QRC_DEFAULT_TARGETS.length, 1).setNumberFormat("#,##0");
+    shTarget.setFrozenRows(1);
+  }
+  return shTarget;
+}
+
+function ensureQrcSummarySheet_(ss) {
+  var shSum = ss.getSheetByName(QRC_SHEET_SUMMARY);
+  if (!shSum) {
+    shSum = ss.insertSheet(QRC_SHEET_SUMMARY);
+    shSum.getRange(1, 1, 1, 14).setValues([[
+      "Chỉ tiêu / Kho", "T4", "T5", "T6", "T7", "T8", "T9", "T10", "T11", "T12", "T1", "T2", "T3", "Tổng Năm"
+    ]]);
+    shSum.getRange(1, 1, 1, 14).setFontWeight("bold");
+    shSum.getRange(2, 1, 5, 1).setValues([
+      ["Target"],
+      ["Thực hiện"],
+      ["Kho Hà Nội (HN)"],
+      ["Kho Nhà Máy (NM)"],
+      ["Tỷ lệ đạt (%)"]
+    ]);
+    shSum.setFrozenRows(1);
+  }
+  return shSum;
+}
+
+function ensureAllQrcSheets_(ss) {
+  ensureQrcDataSheet_(ss);
+  ensureQrcTargetSheet_(ss);
+  ensureQrcSummarySheet_(ss);
+}
+
+function isQrcGiaiTonCode_(maSp) {
+  return /^GT/i.test(String(maSp || "").replace(/^'+/, "").trim());
+}
+
+function normalizeQrcTinhDs_(val) {
+  var s = String(val || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[đĐ]/g, "d")
+    .trim()
+    .toLowerCase();
+  if (s === "khong" || s === "no" || s === "0" || s === "false" || s === "k") return "KHÔNG";
+  return "CÓ";
+}
+
+function parseQrcFlexibleDate_(str) {
+  var s = String(str || "").trim();
+  var m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+  if (m) return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), 12, 0, 0);
+  m = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
+  if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0);
+  return null;
+}
+
+function parseQrcSheetNumber_(rawVal) {
+  if (typeof rawVal === "number") return isNaN(rawVal) ? 0 : rawVal;
+  var s = String(rawVal == null ? "" : rawVal).replace(/%/g, "").trim();
+  if (!s) return 0;
+  if (s.indexOf(".") !== -1 && s.indexOf(",") !== -1) {
+    if (s.lastIndexOf(",") > s.lastIndexOf(".")) {
+      s = s.replace(/\./g, "").replace(/,/g, ".");
+    } else {
+      s = s.replace(/,/g, "");
+    }
+  } else if (s.indexOf(",") !== -1) {
+    var parts = s.split(",");
+    if (parts.length === 2 && parts[1].length <= 2) s = s.replace(",", ".");
+    else s = s.replace(/,/g, "");
+  } else if (s.indexOf(".") !== -1) {
+    var dParts = s.split(".");
+    if (dParts.length > 2 || (dParts.length === 2 && dParts[1].length === 3)) s = s.replace(/\./g, "");
+  }
+  var n = parseFloat(s);
+  return isNaN(n) ? 0 : n;
+}
+
+function getQrcTargets_(ss) {
+  var shTarget = ss.getSheetByName(QRC_SHEET_TARGET);
+  if (!shTarget || shTarget.getLastRow() < 2) return QRC_DEFAULT_TARGETS.slice();
+  var tz = ss.getSpreadsheetTimeZone() || "Asia/Ho_Chi_Minh";
+  var raw = shTarget.getRange(2, 1, shTarget.getLastRow() - 1, 5).getValues();
+  var out = [];
+  for (var i = 0; i < raw.length; i++) {
+    var r = raw[i];
+    var thang = parseInt(r[1], 10);
+    var nam = parseInt(r[2], 10);
+    if (isNaN(thang) || isNaN(nam)) continue;
+    var tenThang = (r[0] instanceof Date && !isNaN(r[0].getTime()))
+      ? ("Tháng " + Utilities.formatDate(r[0], tz, "MM/yyyy"))
+      : String(r[0] || "").trim();
+    var rawTgt = typeof r[4] === "number"
+      ? r[4]
+      : (Number(String(r[4] || "0").replace(/\./g, "").replace(/,/g, "")) || 0);
+    out.push({
+      tenThang: tenThang,
+      thang: thang,
+      nam: nam,
+      quy: String(r[3] || "").trim(),
+      target: rawTgt
+    });
+  }
+  return out.length ? out : QRC_DEFAULT_TARGETS.slice();
+}
+
+function readQrcInitialData_(ss) {
+  ensureAllQrcSheets_(ss);
+  var tz = ss.getSpreadsheetTimeZone() || "Asia/Ho_Chi_Minh";
+  var shData = ensureQrcDataSheet_(ss);
+
+  var lastRow = Math.max(1, shData.getLastRow());
+  var allRaw = shData.getRange(1, 1, lastRow, 13).getValues();
+  var allDisp = shData.getRange(1, 1, lastRow, 13).getDisplayValues();
+  if (!String(allRaw[0][12] || "").trim()) {
+    shData.getRange(1, 13).setValue("Đơn hàng");
+  }
+
+  var records = [];
+  var hasGtMarkedCo = false;
+  var needsDhBackfill = false;
+
+  if (lastRow >= 2) {
+    var raw = allRaw.slice(1);
+    var disp = allDisp.slice(1);
+    for (var i = 0; i < raw.length; i++) {
+      var r = raw[i];
+      var dRow = disp[i];
+      if (!r[0] && !r[1] && !r[2] && !dRow[0] && !dRow[1] && !dRow[2]) continue;
+
+      var dateStr = "";
+      var isoDate = "";
+      if (r[0] instanceof Date && !isNaN(r[0].getTime())) {
+        isoDate = Utilities.formatDate(r[0], tz, "yyyy-MM-dd");
+        var p = isoDate.split("-");
+        dateStr = p[2] + "/" + p[1] + "/" + p[0];
+      } else if (dRow[0] || r[0]) {
+        var parsed = parseQrcFlexibleDate_(String(dRow[0] || r[0]));
+        if (parsed) {
+          isoDate = Utilities.formatDate(parsed, tz, "yyyy-MM-dd");
+          var p2 = isoDate.split("-");
+          dateStr = p2[2] + "/" + p2[1] + "/" + p2[0];
+        } else {
+          dateStr = String(dRow[0] || r[0]).trim();
+        }
+      }
+
+      var rawCk = parseQrcSheetNumber_(r[8]);
+      if (rawCk > 0 && rawCk < 1) rawCk = Math.round(rawCk * 10000) / 100;
+
+      var pxStr = String(dRow[1] || r[1] || "").replace(/^'+/, "").trim();
+      var maSpStr = String(dRow[2] || r[2] || "").replace(/^'+/, "").trim();
+      var khoStr = String(dRow[10] || r[10] || "").trim().toUpperCase();
+      var tinhDsVal = normalizeQrcTinhDs_(dRow[11] || r[11]);
+      var donHangStr = String(dRow[12] || r[12] || "").replace(/^'+/, "").trim();
+
+      if (tinhDsVal === "CÓ" && isQrcGiaiTonCode_(maSpStr)) {
+        hasGtMarkedCo = true;
+      }
+      if (!donHangStr && khoStr === "NM" && pxStr) {
+        var mappedDh = QRC_INITIAL_NM_ORDER_MAP_[pxStr.toUpperCase()] || "";
+        if (mappedDh) {
+          donHangStr = mappedDh;
+          needsDhBackfill = true;
+        }
+      }
+
+      records.push({
+        rowIndex: i + 2,
+        ngay: dateStr,
+        isoDate: isoDate,
+        phieuXuat: pxStr,
+        donHang: donHangStr,
+        maSp: maSpStr,
+        tenSp: String(dRow[3] || r[3] || "").trim(),
+        bo: String(dRow[4] || r[4] || "").trim(),
+        hoaVan: String(dRow[5] || r[5] || "").trim(),
+        soLuong: parseQrcSheetNumber_(r[6]),
+        donGia: parseQrcSheetNumber_(r[7]),
+        chietKhau: rawCk,
+        tongVat: parseQrcSheetNumber_(r[9]),
+        kho: khoStr,
+        tinhDs: tinhDsVal
+      });
+    }
+
+    if (needsDhBackfill) {
+      var updatedCol13 = [];
+      for (var k = 0; k < raw.length; k++) {
+        var cur = String(disp[k][12] || raw[k][12] || "").trim();
+        if (cur) {
+          updatedCol13.push([cur]);
+        } else {
+          var khoU = String(disp[k][10] || raw[k][10] || "").trim().toUpperCase();
+          var pxU = String(disp[k][1] || raw[k][1] || "").trim().toUpperCase();
+          updatedCol13.push([(khoU === "NM" && pxU && QRC_INITIAL_NM_ORDER_MAP_[pxU]) ? QRC_INITIAL_NM_ORDER_MAP_[pxU] : ""]);
+        }
+      }
+      shData.getRange(2, 13, raw.length, 1).setNumberFormat("@");
+      shData.getRange(2, 13, raw.length, 1).setValues(updatedCol13);
+    }
+
+    if (hasGtMarkedCo) {
+      var headerCell = shData.getRange(1, 12);
+      var headerNote = String(headerCell.getNote() || "");
+      if (headerNote.indexOf("GT_RULE_V1") === -1) {
+        var updatedCol12 = [];
+        for (var g = 0; g < raw.length; g++) {
+          var codeVal = disp[g][2] || raw[g][2];
+          updatedCol12.push([isQrcGiaiTonCode_(codeVal) ? "KHÔNG" : normalizeQrcTinhDs_(disp[g][11] || raw[g][11])]);
+        }
+        shData.getRange(2, 12, raw.length, 1).setValues(updatedCol12);
+        for (var j = 0; j < records.length; j++) {
+          if (isQrcGiaiTonCode_(records[j].maSp)) {
+            records[j].tinhDs = "KHÔNG";
+          }
+        }
+        headerCell.setNote((headerNote ? headerNote + " | " : "") + "GT_RULE_V1");
+        syncQrcTongHopSheet_(ss);
+      }
+    }
+  }
+
+  return {
+    sheetName: ss.getName(),
+    sheetUrl: "",
+    records: records,
+    targets: getQrcTargets_(ss)
+  };
+}
+
+function importQrcPdfRecords_(ss, newRows, mode) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(25000);
+  try {
+    if (!newRows || !newRows.length) {
+      return { added: 0, addedRows: 0, skipped: 0, skippedPhieuCount: 0, data: readQrcInitialData_(ss) };
+    }
+
+    ensureAllQrcSheets_(ss);
+    var shData = ensureQrcDataSheet_(ss);
+    if (!String(shData.getRange(1, 13).getValue() || "").trim()) {
+      shData.getRange(1, 13).setValue("Đơn hàng");
+    }
+    var lastRow = shData.getLastRow();
+
+    var existingPhieuMap = {};
+    var existingRowsRaw = null;
+    var existingRowsDisp = null;
+    if (lastRow >= 2) {
+      existingRowsRaw = shData.getRange(2, 1, lastRow - 1, 13).getValues();
+      existingRowsDisp = shData.getRange(2, 1, lastRow - 1, 13).getDisplayValues();
+      for (var eIdx = 0; eIdx < existingRowsDisp.length; eIdx++) {
+        var px = String(existingRowsDisp[eIdx][1] || existingRowsRaw[eIdx][1] || "").replace(/^'+/, "").trim().toUpperCase();
+        if (px) existingPhieuMap[px] = true;
+      }
+    }
+
+    if (mode === "overwrite" && lastRow >= 2 && existingRowsRaw) {
+      var incomingMap = {};
+      for (var inIdx = 0; inIdx < newRows.length; inIdx++) {
+        var inPx = String((newRows[inIdx] && newRows[inIdx].phieuXuat) || "").trim().toUpperCase();
+        if (inPx) incomingMap[inPx] = true;
+      }
+      var keptRows = [];
+      for (var kIdx = 0; kIdx < existingRowsRaw.length; kIdx++) {
+        var rowPx = String(existingRowsDisp[kIdx][1] || existingRowsRaw[kIdx][1] || "").replace(/^'+/, "").trim().toUpperCase();
+        if (!incomingMap[rowPx]) {
+          var preserved = existingRowsRaw[kIdx].slice();
+          // Bảo toàn số 0 ở đầu cho cột Phiếu xuất, Mã SP và Đơn hàng khi ghi lại
+          preserved[1] = String(existingRowsDisp[kIdx][1] || preserved[1] || "").replace(/^'+/, "").trim();
+          preserved[2] = String(existingRowsDisp[kIdx][2] || preserved[2] || "").replace(/^'+/, "").trim();
+          preserved[12] = String(existingRowsDisp[kIdx][12] || preserved[12] || "").replace(/^'+/, "").trim();
+          keptRows.push(preserved);
+        }
+      }
+
+      shData.getRange(2, 1, lastRow - 1, 13).clearContent();
+      if (keptRows.length > 0) {
+        shData.getRange(2, 2, keptRows.length, 2).setNumberFormat("@");
+        shData.getRange(2, 13, keptRows.length, 1).setNumberFormat("@");
+        shData.getRange(2, 1, keptRows.length, 13).setValues(keptRows);
+      }
+      existingPhieuMap = {};
+      existingRowsRaw = null;
+      existingRowsDisp = null;
+    }
+
+    var valuesToAppend = [];
+    var skippedCount = 0;
+    var skippedPhieuMap = {};
+    var incomingDhByPx = {};
+
+    for (var i = 0; i < newRows.length; i++) {
+      var item = newRows[i] || {};
+      var pxKey = String(item.phieuXuat || "").trim().toUpperCase();
+      var dhClean = String(item.donHang || "").trim();
+      if (pxKey && dhClean) incomingDhByPx[pxKey] = dhClean;
+
+      if (mode !== "overwrite" && pxKey && existingPhieuMap[pxKey]) {
+        skippedCount++;
+        skippedPhieuMap[pxKey] = true;
+        continue;
+      }
+
+      var dObj = parseQrcFlexibleDate_(item.ngay) || item.ngay;
+      var maSpClean = String(item.maSp || "").trim();
+      var khoClean = String(item.kho || "").trim().toUpperCase();
+      var finalTinhDs = (!item.manualOverride && isQrcGiaiTonCode_(maSpClean))
+        ? "KHÔNG"
+        : normalizeQrcTinhDs_(item.tinhDs);
+
+      valuesToAppend.push([
+        dObj,
+        String(item.phieuXuat || "").trim(),
+        maSpClean,
+        String(item.tenSp || "").trim(),
+        String(item.bo || "").trim(),
+        String(item.hoaVan || "").trim(),
+        Number(item.soLuong) || 0,
+        Number(item.donGia) || 0,
+        Number(item.chietKhau) || 0,
+        Math.round((Number(item.tongVat) || 0) * 10) / 10,
+        khoClean,
+        finalTinhDs,
+        dhClean
+      ]);
+    }
+
+    if (mode !== "overwrite" && existingRowsDisp && Object.keys(incomingDhByPx).length > 0) {
+      var patchedAnyDh = false;
+      var col13Patch = [];
+      for (var pIdx = 0; pIdx < existingRowsDisp.length; pIdx++) {
+        var curDh = String(existingRowsDisp[pIdx][12] || "").replace(/^'+/, "").trim();
+        if (curDh) {
+          col13Patch.push([curDh]);
+        } else {
+          var exPxKey = String(existingRowsDisp[pIdx][1] || "").replace(/^'+/, "").trim().toUpperCase();
+          if (exPxKey && incomingDhByPx[exPxKey]) {
+            patchedAnyDh = true;
+            col13Patch.push([incomingDhByPx[exPxKey]]);
+          } else {
+            col13Patch.push([""]);
+          }
+        }
+      }
+      if (patchedAnyDh) {
+        shData.getRange(2, 13, existingRowsDisp.length, 1).setNumberFormat("@");
+        shData.getRange(2, 13, existingRowsDisp.length, 1).setValues(col13Patch);
+      }
+    }
+
+    if (valuesToAppend.length > 0) {
+      var startRow = shData.getLastRow() + 1;
+      shData.getRange(startRow, 1, valuesToAppend.length, 1).setNumberFormat("dd/MM/yyyy");
+      shData.getRange(startRow, 2, valuesToAppend.length, 2).setNumberFormat("@");
+      shData.getRange(startRow, 7, valuesToAppend.length, 2).setNumberFormat("#,##0");
+      shData.getRange(startRow, 9, valuesToAppend.length, 1).setNumberFormat("0.##");
+      shData.getRange(startRow, 10, valuesToAppend.length, 1).setNumberFormat("#,##0.0");
+      shData.getRange(startRow, 13, valuesToAppend.length, 1).setNumberFormat("@");
+      shData.getRange(startRow, 1, valuesToAppend.length, 13).setValues(valuesToAppend);
+    }
+
+    syncQrcTongHopSheet_(ss);
+    SpreadsheetApp.flush();
+
+    return {
+      added: valuesToAppend.length,
+      addedRows: valuesToAppend.length,
+      skipped: skippedCount,
+      skippedPhieuCount: Object.keys(skippedPhieuMap).length,
+      data: readQrcInitialData_(ss)
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function toggleQrcTinhDoanhSo_(ss, rowIndex, newVal) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var shData = ensureQrcDataSheet_(ss);
+    var rIdx = Number(rowIndex);
+    if (!rIdx || rIdx < 2 || rIdx > shData.getLastRow()) {
+      throw new Error("Dòng dữ liệu không hợp lệ (#" + rowIndex + ")");
+    }
+    var val = normalizeQrcTinhDs_(newVal);
+    shData.getRange(rIdx, 12).setValue(val);
+    syncQrcTongHopSheet_(ss);
+    SpreadsheetApp.flush();
+    return { success: true, rowIndex: rIdx, newVal: val };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function syncQrcTongHopSheet_(ss) {
+  var shSum = ensureQrcSummarySheet_(ss);
+  var shData = ensureQrcDataSheet_(ss);
+  if (!shSum || !shData) return;
+
+  var tz = ss.getSpreadsheetTimeZone() || "Asia/Ho_Chi_Minh";
+  var targets = getQrcTargets_(ss);
+
+  var monthOrder = targets.length === 12
+    ? targets.map(function (t) { return { month: t.thang, year: t.nam, target: t.target }; })
+    : QRC_DEFAULT_TARGETS.map(function (t) { return { month: t.thang, year: t.nam, target: t.target }; });
+
+  var mapHN = {};
+  var mapNM = {};
+  for (var mIdx = 0; mIdx < monthOrder.length; mIdx++) {
+    var mKey = monthOrder[mIdx].year + "-" + monthOrder[mIdx].month;
+    mapHN[mKey] = 0;
+    mapNM[mKey] = 0;
+  }
+
+  var lastRow = shData.getLastRow();
+  if (lastRow >= 2) {
+    var raw = shData.getRange(2, 1, lastRow - 1, 12).getValues();
+    var disp = shData.getRange(2, 1, lastRow - 1, 12).getDisplayValues();
+    for (var i = 0; i < raw.length; i++) {
+      var r = raw[i];
+      if (normalizeQrcTinhDs_(disp[i][11] || r[11]) !== "CÓ") continue;
+
+      var d = null;
+      if (r[0] instanceof Date && !isNaN(r[0].getTime())) {
+        d = r[0];
+      } else if (disp[i][0] || r[0]) {
+        d = parseQrcFlexibleDate_(String(disp[i][0] || r[0]));
+      }
+      if (!d) continue;
+
+      var ymStr = Utilities.formatDate(d, tz, "yyyy-M");
+      var val = parseQrcSheetNumber_(r[9]);
+      var kho = String(disp[i][10] || r[10] || "").trim().toUpperCase();
+
+      if (Object.prototype.hasOwnProperty.call(mapHN, ymStr)) {
+        if (kho === "HN") mapHN[ymStr] += val;
+        else mapNM[ymStr] += val;
+      }
+    }
+  }
+
+  var rowTarget = [];
+  var rowActual = [];
+  var rowHN = [];
+  var rowNM = [];
+  var rowRate = [];
+  var sumTarget = 0, sumActual = 0, sumHN = 0, sumNM = 0;
+
+  for (var j = 0; j < monthOrder.length; j++) {
+    var mo = monthOrder[j];
+    var key = mo.year + "-" + mo.month;
+    var hn = Math.round(mapHN[key] || 0);
+    var nm = Math.round(mapNM[key] || 0);
+    var act = hn + nm;
+    var tgt = Number(mo.target) || 0;
+
+    rowTarget.push(tgt);
+    rowActual.push(act);
+    rowHN.push(hn);
+    rowNM.push(nm);
+    rowRate.push(tgt > 0 ? act / tgt : 0);
+
+    sumTarget += tgt;
+    sumActual += act;
+    sumHN += hn;
+    sumNM += nm;
+  }
+
+  rowTarget.push(sumTarget);
+  rowActual.push(sumActual);
+  rowHN.push(sumHN);
+  rowNM.push(sumNM);
+  rowRate.push(sumTarget > 0 ? sumActual / sumTarget : 0);
+
+  shSum.getRange(2, 2, 4, 13).setNumberFormat("#,##0");
+  shSum.getRange(6, 2, 1, 13).setNumberFormat("0.0%");
+  shSum.getRange(2, 2, 5, 13).setValues([rowTarget, rowActual, rowHN, rowNM, rowRate]);
 }

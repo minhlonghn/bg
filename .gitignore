@@ -1,6 +1,7 @@
 *.xlsx
 *.pdf
 data/upload_chunks/
+THEO DOI DOANH SO/
 __pycache__/
 .DS_Store
 Thumbs.db

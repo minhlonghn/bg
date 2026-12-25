@@ -1149,6 +1149,18 @@
   }
 
   async function init() {
+    try {
+      const qrcMob = document.getElementById("btnMNavQrcSales");
+      if (qrcMob) {
+        const raw = localStorage.getItem("ml_admin_session_v1") || sessionStorage.getItem("ml_admin_session_v1");
+        const sess = raw ? JSON.parse(raw) : null;
+        const isAdmin = Boolean(sess && (sess.verified || sess.password));
+        qrcMob.style.display = isAdmin ? "" : "none";
+        if ((window.location.hostname || "").toLowerCase() === "milo.ducanh.us") {
+          qrcMob.setAttribute("href", "/qrc/");
+        }
+      }
+    } catch {}
     initPriceMap();
     applyStyle(state.style, false);
     bindEvents();

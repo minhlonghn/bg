@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1b36" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Doanh Số QRC" />
+  <title>Doanh Số QRC · Minh Long I</title>
+  <meta name="description" content="Hệ thống Quản Lý Doanh Số NPP QRC - Minh Long I" />
+  <link id="appleTouchIconLink" rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=20261225a" />
+  <link rel="apple-touch-icon-precomposed" sizes="180x180" href="./apple-touch-icon-precomposed.png?v=20261225a" />
+  <link rel="icon" type="image/png" sizes="180x180" href="./apple-touch-icon.png?v=20261225a" />
+  <link rel="manifest" href="./manifest.webmanifest?v=20261225a" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <style>
+    :root {
+      --bg-porcelain: #f5f7fb;
+      --surface-card: #ffffff;
+      --surface-subtle: #f8fafc;
+      --cobalt-950: #0c1e3c;
+      --cobalt-900: #132d59;
+      --cobalt-800: #1a3d78;
+      --cobalt-700: #1d4ed8;
+      --gold-accent: #d97706;
+      --border-hairline: #e2e8f0;
+      --text-primary: #0f172a;
+      --text-muted: #475569;
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    body {
+      font-family: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-porcelain);
+      color: var(--text-primary);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    .num-tabular,
+    table td,
+    table th,
+    [id^="cm"],
+    [id^="kpi"] {
+      font-variant-numeric: tabular-nums;
+    }
+    .masthead-cobalt {
+      background: linear-gradient(135deg, #0b1b36 0%, #132d59 55%, #0e2244 100%);
+    }
+    .spotlight-cobalt {
+      background: linear-gradient(135deg, #0e2244 0%, #153366 58%, #1a3f7a 100%);
+    }
+    .ui-trans {
+      transition: background-color 180ms var(--ease-out),
+                  border-color 180ms var(--ease-out),
+                  color 180ms var(--ease-out),
+                  opacity 180ms var(--ease-out),
+                  transform 180ms var(--ease-out),
+                  box-shadow 180ms var(--ease-out);
+    }
+    .bar-trans {
+      transition: width 420ms var(--ease-out);
+    }
+    .seg-group {
+      display: inline-flex;
+      align-items: center;
+      background: #f1f5f9;
+      padding: 3px;
+      border-radius: 10px;
+      border: 1px solid #e2e8f0;
+      gap: 2px;
+    }
+    .seg-btn {
+      padding: 5px 11px;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 500;
+      color: #475569;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
+    }
+    .seg-btn:hover {
+      color: #0f172a;
+    }
+    .seg-btn.active {
+      background: #ffffff;
+      color: #132d59;
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    }
+    .suite-pill {
+      padding: 4px 10px;
+      border-radius: 7px;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: rgba(219, 234, 254, 0.85);
+      white-space: nowrap;
+      transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out);
+    }
+    .suite-pill:hover {
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+    }
+    .suite-pill.active {
+      background: rgba(251, 191, 36, 0.18);
+      color: #fde68a;
+      font-weight: 600;
+      border: 1px solid rgba(251, 191, 36, 0.35);
+    }
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: #f1f5f9; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+    .custom-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    .drop-active { border-color: #1d4ed8 !important; background-color: #eff6ff !important; }
+    html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+    .custom-scroll { -webkit-overflow-scrolling: touch; }
+    @media (max-width: 640px) {
+      input, select, textarea { font-size: 16px !important; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- LOADING OVERLAY -->
+  <div id="loadingOverlay" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center">
+    <div class="bg-white rounded-2xl shadow-xl px-8 py-6 flex flex-col items-center gap-3 max-w-sm text-center border border-slate-200/80">
+      <div class="w-10 h-10 border-4 border-[#132d59] border-t-transparent rounded-full animate-spin"></div>
+      <p id="loadingText" class="font-semibold text-slate-900 text-sm">Đang đồng bộ dữ liệu Google Sheet...</p>
+      <p id="loadingSubText" class="text-[13px] text-slate-600">Vui lòng đợi trong giây lát</p>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toastBox" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-md"></div>
+
+  <!-- HEADER: SINGLE-LINE COMPACT MASTHEAD -->
+  <header class="masthead-cobalt text-white shadow-md border-b border-white/10 sticky top-0 z-30">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 min-h-16 py-2 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-white p-0.5 shadow-sm ring-1 ring-amber-300/50 flex items-center justify-center overflow-hidden shrink-0">
+          <img src="./assets/logo-minhlong-header.png?v=20261225a" alt="Minh Long I" class="w-full h-full object-contain select-none" />
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-[15px] sm:text-[18px] font-bold tracking-[-0.02em] text-white truncate">Quản lý doanh số NPP QRC · Minh Long I</h1>
+          <p class="hidden md:block text-[13px] text-blue-100/85 truncate">Niên độ 04/2026 đến 03/2027 · Phụ trách kinh doanh: <strong class="text-amber-200 font-semibold">Nguyễn Đức Anh</strong></p>
+        </div>
+
+        <!-- Thanh chuyển nhanh phân hệ Minh Long (Chỉ hiển thị cho Admin) -->
+        <nav id="adminSuiteNav" aria-label="Chuyển phân hệ làm việc" class="hidden lg:flex items-center gap-1 ml-2 pl-3 border-l border-white/15">
+          <a id="navSuiteQuote" href="/bg/index.html" class="suite-pill" title="Về phân hệ Tạo Báo Giá Minh Long I">Báo giá</a>
+          <a id="navSuiteStock" href="/bg/ton-kho/index.html" class="suite-pill" title="Mở phân hệ Kiểm Tồn Kho">Kiểm tồn</a>
+          <a id="navSuiteLoan" href="/bg/hang-muon/index.html" class="suite-pill" title="Mở phân hệ Quản Lý Hàng Mượn">Hàng mượn</a>
+          <span class="suite-pill active" aria-current="page">Doanh số QRC</span>
+        </nav>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button id="btnUploadPdf" onclick="openUploadModal()" class="hidden px-3 sm:px-3.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-[13px] font-semibold items-center gap-1.5 shadow-sm ui-trans" title="Nhập phiếu xuất PDF">
+          <i class="fa-solid fa-file-arrow-up"></i>
+          <span class="hidden sm:inline">Nhập PDF</span>
+        </button>
+        <button id="btnSyncSummary" onclick="handleSyncSummary()" class="hidden px-2.5 sm:px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-[13px] font-medium items-center gap-1.5 ui-trans" title="Đồng bộ dữ liệu & bảng TONG_HOP_2026 từ Google Sheet chung">
+          <i class="fa-solid fa-arrows-rotate"></i>
+          <span class="hidden xl:inline">Đồng bộ</span>
+        </button>
+        <button onclick="exportFilteredCsv()" class="px-2.5 sm:px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-[13px] font-medium flex items-center gap-1.5 ui-trans" title="Xuất dữ liệu CSV">
+          <i class="fa-solid fa-download"></i>
+          <span class="hidden lg:inline">Xuất CSV</span>
+        </button>
+        <a id="sheetLinkBtn" href="#" target="_blank" rel="noopener" class="hidden px-2.5 sm:px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-[13px] font-medium items-center gap-1.5 ui-trans" title="Mở Google Sheet chung (Minh Long - Du Lieu Bao Gia)">
+          <i class="fa-solid fa-table text-emerald-300"></i>
+          <span class="hidden xl:inline">Google Sheet</span>
+        </a>
+        <button id="btnSheetConfig" onclick="openSheetConfigModal()" class="hidden px-2.5 sm:px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-[13px] font-medium items-center gap-1.5 ui-trans" title="Cấu hình Google Sheet chung & Sao chép mã Code.gs">
+          <span id="syncStatusDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span class="hidden xl:inline">Cấu hình</span>
+        </button>
+        <button id="iosInstallBtn" onclick="openIosIconModal()" class="flex px-2.5 sm:px-3 py-2 rounded-lg bg-amber-400/15 hover:bg-amber-400/25 border border-amber-300/35 text-amber-200 text-[13px] font-medium items-center gap-1.5 ui-trans" title="Cài WebApp lên màn hình chính iPhone">
+          <i class="fa-solid fa-mobile-screen-button"></i>
+          <span class="hidden lg:inline">Cài App</span>
+        </button>
+        <button id="adminLoginBtn" onclick="openAdminModal()" class="px-2.5 sm:px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-[13px] font-medium flex items-center gap-1.5 ui-trans" title="Đăng nhập quyền Quản trị (Admin)">
+          <i class="fa-solid fa-lock text-amber-300"></i>
+          <span>Admin</span>
+        </button>
+        <button id="adminLogoutBtn" onclick="logoutAdmin()" class="hidden px-2.5 sm:px-3 py-2 rounded-lg bg-emerald-500/20 hover:bg-rose-500/30 border border-emerald-300/40 text-emerald-100 hover:text-white text-[13px] font-semibold items-center gap-1.5 ui-trans" title="Nhấn để khoá lại quyền Admin">
+          <i class="fa-solid fa-user-shield"></i>
+          <span class="hidden sm:inline">Khoá Admin</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Thanh chuyển phân hệ trên Mobile/Tablet cho Admin -->
+    <div id="adminSuiteNavMobile" class="hidden lg:hidden border-t border-white/10 px-4 py-1.5 overflow-x-auto custom-scroll items-center gap-1.5">
+      <a id="navSuiteQuoteMob" href="/bg/mobile.html?mobile=1" class="suite-pill">Báo giá</a>
+      <a id="navSuiteStockMob" href="/bg/ton-kho/mobile.html?mobile=1" class="suite-pill">Kiểm tồn</a>
+      <a id="navSuiteLoanMob" href="/bg/hang-muon/mobile.html?mobile=1" class="suite-pill">Hàng mượn</a>
+      <span class="suite-pill active">Doanh số QRC</span>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-5 space-y-5 flex-1">
+
+    <!-- BANNER NHẮC ADMIN CẬP NHẬT BẢN TRIỂN KHAI CODE.GS KHI CẦN -->
+    <section id="gasUpgradeBanner" class="hidden bg-amber-50 border border-amber-300/90 rounded-2xl px-4 sm:px-5 py-3.5 items-center justify-between gap-3 flex-wrap shadow-xs">
+      <div class="text-[13px] text-amber-950 leading-relaxed">
+        <strong class="font-bold"><i class="fa-solid fa-circle-info text-amber-600 mr-1.5"></i>Đã gộp 3 tab DATA_XUAT, TARGET, TONG_HOP_2026 vào Sheet chung!</strong>
+        <span>Để ghi phiếu PDF mới trực tiếp lên Google Sheet chung, hãy bấm sao chép mã <code class="px-1.5 py-0.5 rounded bg-amber-100 font-mono text-xs">Code.gs</code> mới và cập nhật bản Triển khai (Deploy) trên Sheet.</span>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button type="button" onclick="copyUnifiedGasCode()" class="px-3.5 py-1.5 rounded-lg bg-[#132d59] hover:bg-[#1a3d78] text-white text-xs font-semibold flex items-center gap-1.5 shadow-xs ui-trans">
+          <i class="fa-solid fa-copy"></i> Sao chép mã Code.gs
+        </button>
+        <button type="button" onclick="openSheetConfigModal()" class="px-3 py-1.5 rounded-lg border border-amber-400 bg-white hover:bg-amber-100/50 text-amber-950 text-xs font-semibold ui-trans">
+          Hướng dẫn &amp; Kết nối
+        </button>
+      </div>
+    </section>
+
+    <!-- 1. EXECUTIVE SPOTLIGHT: THÁNG HIỆN TẠI -->
+    <section class="spotlight-cobalt text-white rounded-2xl shadow-md border border-[#1e3a8a]/50 overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-white/10 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h2 id="cmTitleBadge" class="text-[16px] sm:text-[18px] font-bold tracking-[-0.02em] text-white">Tiêu điểm tháng hiện tại</h2>
+          <span id="cmDayProgressText" class="text-[13px] text-blue-100/85">Đang tính tiến độ ngày...</span>
+        </div>
+        <button id="cmQuickFilterBtn" onclick="toggleCurrentMonthFilter()" class="px-3.5 py-1.5 rounded-lg bg-white/12 hover:bg-white/22 text-white border border-white/20 text-[13px] font-semibold flex items-center gap-1.5 ui-trans">
+          <i class="fa-solid fa-sliders text-amber-300"></i>
+          <span id="cmQuickFilterLabel">Xem riêng tháng này</span>
+        </button>
+      </div>
+
+      <div class="p-5 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 divide-y sm:divide-y-0 xl:divide-x divide-white/10">
+        <div class="pt-1 sm:pt-0 xl:pr-4 flex flex-col justify-between">
+          <div>
+            <p class="text-[13px] font-medium text-blue-100/85">Thực hiện tháng này (gồm VAT)</p>
+            <p id="cmActual" class="text-2xl sm:text-[28px] font-bold tracking-[-0.02em] text-white mt-1.5 leading-tight num-tabular">0 ₫</p>
+          </div>
+          <div class="mt-3 pt-2.5 border-t border-white/10 flex items-center justify-between text-[13px] text-blue-100/85">
+            <span>Số phiếu: <strong id="cmPhieuCount" class="text-white font-semibold">0</strong></span>
+            <span>Sản lượng: <strong id="cmSlCount" class="text-white font-semibold">0</strong></span>
+          </div>
+        </div>
+
+        <div class="pt-4 sm:pt-0 xl:px-5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <p class="text-[13px] font-medium text-blue-100/85">Mục tiêu tháng này</p>
+              <span id="cmRateBadge" class="text-[13px] font-bold px-2.5 py-0.5 rounded-full bg-white/15 text-white">0,0%</span>
+            </div>
+            <p id="cmTarget" class="text-xl sm:text-[22px] font-bold tracking-[-0.015em] text-white/95 mt-1 leading-tight num-tabular">0 ₫</p>
+            <div class="relative w-full bg-white/15 h-2 rounded-full mt-2.5 overflow-hidden">
+              <div id="cmProgressBar" class="bg-amber-400 h-full rounded-full bar-trans" style="width: 0%"></div>
+              <div class="absolute top-0 bottom-0 left-[80%] w-[1.5px] bg-white/70" title="Ngưỡng thưởng 80%"></div>
+            </div>
+          </div>
+          <div class="mt-3 pt-2.5 border-t border-white/10 grid grid-cols-2 gap-2 text-[13px]">
+            <div><span class="text-blue-100/75 block">Thiếu mốc 80%</span><strong id="cmLack80" class="text-amber-300 font-semibold">0 ₫</strong></div>
+            <div><span class="text-blue-100/75 block">Thiếu mốc 100%</span><strong id="cmLack100" class="text-rose-200 font-semibold">0 ₫</strong></div>
+          </div>
+        </div>
+
+        <div class="pt-4 sm:pt-0 xl:px-5 flex flex-col justify-between">
+          <div>
+            <p class="text-[13px] font-medium text-blue-100/85">Cơ cấu kho trong tháng</p>
+            <div class="mt-2.5 space-y-2 text-[13px]">
+              <div class="flex items-center justify-between gap-2">
+                <span class="flex items-center gap-2 text-blue-100/90"><span class="w-2 h-2 rounded-full bg-sky-300"></span>Kho Hà Nội</span>
+                <span><strong id="cmHN" class="text-white font-semibold">0 ₫</strong> <span id="cmHNPct" class="text-blue-200/80">(0%)</span></span>
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <span class="flex items-center gap-2 text-blue-100/90"><span class="w-2 h-2 rounded-full bg-amber-300"></span>Kho Nhà máy</span>
+                <span><strong id="cmNM" class="text-white font-semibold">0 ₫</strong> <span id="cmNMPct" class="text-blue-200/80">(0%)</span></span>
+              </div>
+            </div>
+          </div>
+          <div class="mt-3 pt-2.5 border-t border-white/10 flex items-center justify-between text-[13px] text-blue-100/80">
+            <span>Không tính doanh số</span>
+            <strong id="cmExcluded" class="text-white font-semibold">0 ₫</strong>
+          </div>
+        </div>
+
+        <div class="pt-4 sm:pt-0 xl:pl-5 flex flex-col justify-between">
+          <div>
+            <p class="text-[13px] font-medium text-blue-100/85">Nhịp độ cần đạt mỗi ngày còn lại</p>
+            <div class="mt-2.5 space-y-2 text-[13px]">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-blue-100/85">Để đạt mốc 80%</span>
+                <strong id="cmDaily80" class="text-amber-300 font-semibold">0 ₫/ngày</strong>
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-blue-100/85">Để đạt mốc 100%</span>
+                <strong id="cmDaily100" class="text-white font-semibold">0 ₫/ngày</strong>
+              </div>
+            </div>
+          </div>
+          <div id="cmStatusHint" class="mt-3 pt-2.5 border-t border-white/10 text-[13px] text-blue-100/80">Tự động tính theo số ngày còn lại của tháng</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. THANH ĐIỀU KHIỂN KỲ THỐNG KÊ & BĂNG SỐ LIỆU LUỸ KẾ PHẲNG -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200/90 overflow-hidden">
+      <div class="px-4 sm:px-5 py-3 bg-slate-50/75 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <div id="quySegGroup" class="seg-group overflow-x-auto custom-scroll max-w-full" role="tablist" aria-label="Chọn kỳ tài chính">
+            <button type="button" data-quy="ALL" onclick="selectQuarterSegment('ALL')" class="seg-btn active">Cả năm</button>
+            <button type="button" data-quy="Quý 1" onclick="selectQuarterSegment('Quý 1')" class="seg-btn">Quý 1</button>
+            <button type="button" data-quy="Quý 2" onclick="selectQuarterSegment('Quý 2')" class="seg-btn">Quý 2</button>
+            <button type="button" data-quy="Quý 3" onclick="selectQuarterSegment('Quý 3')" class="seg-btn">Quý 3</button>
+            <button type="button" data-quy="Quý 4" onclick="selectQuarterSegment('Quý 4')" class="seg-btn">Quý 4</button>
+          </div>
+          <select id="fQuy" onchange="onQuarterChange()" class="hidden">
+            <option value="ALL">Cả năm (T4/26 - T3/27)</option>
+            <option value="Quý 1">Quý 1 (T04 - T06/2026)</option>
+            <option value="Quý 2">Quý 2 (T07 - T09/2026)</option>
+            <option value="Quý 3">Quý 3 (T10 - T12/2026)</option>
+            <option value="Quý 4">Quý 4 (T01 - T03/2027)</option>
+          </select>
+
+          <select id="fThang" onchange="applyFilters()" aria-label="Chọn tháng" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[13px] font-medium text-slate-700 focus:ring-2 focus:ring-[#1d4ed8] focus:outline-none ui-trans">
+            <option value="ALL">Tất cả tháng</option>
+          </select>
+
+          <div id="khoSegGroup" class="seg-group" role="tablist" aria-label="Chọn kho xuất">
+            <button type="button" data-kho="ALL" onclick="selectKhoSegment('ALL')" class="seg-btn active">Tất cả kho</button>
+            <button type="button" data-kho="HN" onclick="selectKhoSegment('HN')" class="seg-btn">Kho HN</button>
+            <button type="button" data-kho="NM" onclick="selectKhoSegment('NM')" class="seg-btn">Kho NM</button>
+          </div>
+          <select id="fKho" onchange="applyFilters()" class="hidden">
+            <option value="ALL">Tất cả kho (HN + NM)</option>
+            <option value="HN">Kho Hà Nội (HN)</option>
+            <option value="NM">Kho Nhà Máy (NM)</option>
+          </select>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <select id="fBo" onchange="applyFilters()" aria-label="Chọn dòng hoặc bộ sản phẩm" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[13px] font-medium text-slate-700 focus:ring-2 focus:ring-[#1d4ed8] focus:outline-none ui-trans max-w-[200px]">
+            <option value="ALL">Tất cả bộ SP</option>
+          </select>
+          <button type="button" onclick="resetFilters()" class="text-[13px] text-[#1d4ed8] hover:text-[#132d59] font-semibold flex items-center gap-1.5 px-2 py-1 rounded-md hover:bg-blue-50/70 ui-trans">
+            <i class="fa-solid fa-rotate-left text-xs"></i> Đặt lại
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 divide-y sm:divide-y-0 xl:divide-x divide-slate-200/80">
+        <div class="p-5 flex flex-col justify-between">
+          <div>
+            <p id="kpiPeriodLabel" class="text-[13px] font-semibold text-slate-600">Doanh số luỹ kế cả năm (gồm VAT)</p>
+            <h2 id="kpiActual" class="text-2xl sm:text-[26px] font-bold tracking-[-0.02em] text-[#0c1e3c] mt-1.5 leading-tight num-tabular">0 ₫</h2>
+          </div>
+          <div class="mt-3.5 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[13px] text-slate-600">
+            <span>Số phiếu xuất: <strong id="kpiPhieuCount" class="text-slate-900 font-semibold">0</strong></span>
+            <span>Sản lượng: <strong id="kpiSlCount" class="text-slate-900 font-semibold">0</strong></span>
+          </div>
+        </div>
+
+        <div class="p-5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <p id="kpiTargetPeriodLabel" class="text-[13px] font-semibold text-slate-600">Mục tiêu cả năm</p>
+              <span id="kpiRateBadge" class="text-[13px] font-bold px-2.5 py-0.5 rounded-full bg-blue-50 text-[#132d59]">0,0%</span>
+            </div>
+            <h2 id="kpiTarget" class="text-2xl sm:text-[26px] font-bold tracking-[-0.02em] text-slate-900 mt-1.5 leading-tight num-tabular">0 ₫</h2>
+            <div class="relative w-full bg-slate-100 h-2 rounded-full mt-2.5 overflow-hidden">
+              <div id="kpiProgressBar" class="bg-[#132d59] h-full rounded-full bar-trans" style="width: 0%"></div>
+              <div class="absolute top-0 bottom-0 left-[80%] w-[1.5px] bg-slate-400/70" title="Ngưỡng 80%"></div>
+            </div>
+          </div>
+          <div class="mt-3.5 pt-2.5 border-t border-slate-100 grid grid-cols-2 gap-2 text-[13px]">
+            <div><span class="text-slate-500 block">Thiếu mốc 80%</span><strong id="kpiLack80" class="text-amber-700 font-semibold">0 ₫</strong></div>
+            <div><span class="text-slate-500 block">Thiếu mốc 100%</span><strong id="kpiLack100" class="text-rose-700 font-semibold">0 ₫</strong></div>
+          </div>
+        </div>
+
+        <div class="p-5 flex flex-col justify-between">
+          <div>
+            <p class="text-[13px] font-semibold text-slate-600">Cơ cấu theo kho xuất</p>
+            <div class="mt-2.5 space-y-2 text-[13px]">
+              <div class="flex items-center justify-between gap-2">
+                <span class="flex items-center gap-2 text-slate-600"><span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>Kho Hà Nội</span>
+                <span><strong id="kpiHN" class="text-slate-900 font-semibold">0 ₫</strong> <span id="kpiHNPct" class="text-slate-500">(0%)</span></span>
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <span class="flex items-center gap-2 text-slate-600"><span class="w-2.5 h-2.5 rounded-full bg-[#132d59]"></span>Kho Nhà máy</span>
+                <span><strong id="kpiNM" class="text-slate-900 font-semibold">0 ₫</strong> <span id="kpiNMPct" class="text-slate-500">(0%)</span></span>
+              </div>
+            </div>
+          </div>
+          <div class="mt-3.5 pt-2.5 border-t border-slate-100 text-[13px] text-slate-500">Chỉ cộng các dòng đạt điều kiện tính doanh số</div>
+        </div>
+
+        <div class="p-5 flex flex-col justify-between">
+          <div>
+            <p class="text-[13px] font-semibold text-slate-600">Giá trị không tính doanh số</p>
+            <h2 id="kpiExcluded" class="text-2xl sm:text-[26px] font-bold tracking-[-0.02em] text-slate-700 mt-1.5 leading-tight num-tabular">0 ₫</h2>
+          </div>
+          <div class="mt-3.5 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2 text-[13px] text-slate-500">
+            <span>Loại trừ: <strong id="kpiExcludedCount" class="text-slate-800 font-semibold">0 dòng</strong></span>
+            <span class="truncate" title="Chiết khấu dưới 25%, Mã GT giải tồn, Healthy Cook, Quà tặng">CK &lt; 25%, mã GT, quà tặng</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. CHARTS -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      <div class="lg:col-span-2 bg-white rounded-2xl p-5 shadow-sm border border-slate-200/90">
+        <div class="flex items-baseline justify-between gap-2 mb-3.5">
+          <h3 class="text-[15px] font-bold tracking-[-0.01em] text-slate-900">Tiến độ doanh số 12 tháng so với mục tiêu</h3>
+          <span class="text-[13px] text-slate-500">Đơn vị: Triệu VNĐ</span>
+        </div>
+        <div class="h-72"><canvas id="monthlyChart"></canvas></div>
+      </div>
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/90">
+        <div class="flex items-baseline justify-between gap-2 mb-3.5">
+          <h3 class="text-[15px] font-bold tracking-[-0.01em] text-slate-900">Bộ sản phẩm chủ lực theo kỳ chọn</h3>
+          <span class="text-[13px] text-slate-500">Top 8 bộ</span>
+        </div>
+        <div class="h-72"><canvas id="boChart"></canvas></div>
+      </div>
+    </section>
+
+    <!-- 4. UNIFIED DATA WORKSPACE -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200/90 overflow-hidden">
+      <div class="border-b border-slate-200/90 px-4 sm:px-5 pt-2.5 flex flex-wrap items-center justify-between gap-3 bg-white">
+        <div class="flex flex-wrap gap-1">
+          <button id="tabBtnMatrix" onclick="switchTab('matrix')" class="px-4 py-2.5 text-[14px] font-semibold border-b-2 border-[#132d59] text-[#132d59] ui-trans">
+            Tổng hợp 12 tháng
+          </button>
+          <button id="tabBtnTopProducts" onclick="switchTab('topProducts')" class="px-4 py-2.5 text-[14px] font-medium border-b-2 border-transparent text-slate-600 hover:text-slate-900 ui-trans">
+            Sản phẩm bán chạy (<span id="topProductsCountLabel">0</span>)
+          </button>
+          <button id="tabBtnDetail" onclick="switchTab('detail')" class="px-4 py-2.5 text-[14px] font-medium border-b-2 border-transparent text-slate-600 hover:text-slate-900 ui-trans">
+            Chi tiết hàng xuất (<span id="detailCountLabel">0</span>)
+          </button>
+        </div>
+        <div id="filterStatusBadge" class="text-[13px] text-slate-500 font-medium py-1.5">Đang hiển thị: 0 dòng</div>
+      </div>
+
+      <div class="px-4 sm:px-5 py-3 bg-slate-50/70 border-b border-slate-200/80 flex flex-wrap items-center gap-2.5">
+        <div class="relative flex-1 min-w-[230px]">
+          <i class="fa-solid fa-magnifying-glass text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 text-[13px]"></i>
+          <input type="text" id="fSearch" oninput="applyFilters()" placeholder="Tìm mã SP, tên sản phẩm, hoa văn, số phiếu xuất hoặc số đơn hàng..." class="w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 py-1.5 text-[13px] text-slate-800 placeholder:text-slate-400 focus:ring-2 focus:ring-[#1d4ed8] focus:outline-none ui-trans" />
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-[13px]">
+          <label for="fFromDate" class="text-slate-500 font-medium">Từ</label>
+          <input type="date" id="fFromDate" onchange="applyFilters()" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[13px] text-slate-700 focus:ring-2 focus:ring-[#1d4ed8] focus:outline-none ui-trans" />
+          <label for="fToDate" class="text-slate-500 font-medium">đến</label>
+          <input type="date" id="fToDate" onchange="applyFilters()" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[13px] text-slate-700 focus:ring-2 focus:ring-[#1d4ed8] focus:outline-none ui-trans" />
+          <select id="fTinhDs" onchange="applyFilters()" aria-label="Lọc trạng thái tính doanh số" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[13px] font-medium text-slate-700 focus:ring-2 focus:ring-[#1d4ed8] focus:outline-none ui-trans">
+            <option value="ALL">Mọi trạng thái DS</option>
+            <option value="CÓ">Chỉ dòng tính DS</option>
+            <option value="KHÔNG">Dòng không tính DS</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- TAB 1: BẢNG TỔNG HỢP 12 THÁNG -->
+      <div id="tabContentMatrix">
+        <div class="overflow-x-auto custom-scroll">
+          <table class="w-full text-[13px] border-collapse whitespace-nowrap">
+            <thead id="matrixThead" class="bg-[#0e2244] text-white"></thead>
+            <tbody id="matrixTbody" class="divide-y divide-slate-200/80"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB 2: SẢN PHẨM BÁN CHẠY -->
+      <div id="tabContentTopProducts" class="hidden">
+        <div class="px-4 sm:px-5 py-2.5 bg-white border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3 text-[13px]">
+          <div id="topProductsSummaryBanner" class="text-slate-700 font-medium">
+            Tổng hợp theo kỳ lọc hiện tại: <strong>0 mã SP</strong>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <label for="topProdSort" class="text-slate-500 font-medium">Xếp theo</label>
+            <select id="topProdSort" onchange="renderTopProductsTable()" class="rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-[13px] font-medium text-slate-700 focus:ring-2 focus:ring-[#1d4ed8] focus:outline-none">
+              <option value="vat_desc">Doanh số cao nhất</option>
+              <option value="sl_desc">Sản lượng cao nhất</option>
+              <option value="phieu_desc">Số phiếu xuất nhiều nhất</option>
+            </select>
+            <label for="topProdScope" class="text-slate-500 font-medium ml-1">Phạm vi</label>
+            <select id="topProdScope" onchange="renderTopProductsTable()" class="rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-[13px] font-medium text-slate-700 focus:ring-2 focus:ring-[#1d4ed8] focus:outline-none">
+              <option value="KPI">Chỉ hàng tính DS</option>
+              <option value="ALL">Tất cả hàng xuất</option>
+            </select>
+            <label for="topProdLimit" class="text-slate-500 font-medium ml-1">Hiển thị</label>
+            <select id="topProdLimit" onchange="renderTopProductsTable()" class="rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-[13px] font-medium text-slate-700 focus:ring-2 focus:ring-[#1d4ed8] focus:outline-none">
+              <option value="30">Top 30 mã</option>
+              <option value="50" selected>Top 50 mã</option>
+              <option value="100">Top 100 mã</option>
+              <option value="ALL">Tất cả mã</option>
+            </select>
+            <button type="button" onclick="exportTopProductsCsv()" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold flex items-center gap-1.5 ui-trans">
+              <i class="fa-solid fa-file-csv text-[#132d59]"></i> Xuất CSV
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto custom-scroll max-h-[68vh]">
+          <table class="w-full text-left border-collapse text-[13px]">
+            <thead class="sticky top-0 z-10 bg-slate-100/95 backdrop-blur-xs text-slate-700 font-semibold border-b border-slate-200 whitespace-nowrap">
+              <tr>
+                <th class="py-3 px-3.5 text-center w-14">Hạng</th>
+                <th class="py-3 px-3">Mã SP</th>
+                <th class="py-3 px-3">Tên sản phẩm</th>
+                <th class="py-3 px-3">Bộ</th>
+                <th class="py-3 px-3">Hoa văn</th>
+                <th class="py-3 px-3 text-right">Số phiếu</th>
+                <th class="py-3 px-3 text-right text-sky-700">SL HN</th>
+                <th class="py-3 px-3 text-right text-[#132d59]">SL NM</th>
+                <th class="py-3 px-3 text-right">Tổng SL</th>
+                <th class="py-3 px-3 text-right">Doanh số (gồm VAT)</th>
+                <th class="py-3 px-3.5 w-36 text-right">Tỷ trọng</th>
+              </tr>
+            </thead>
+            <tbody id="topProductsTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB 3: CHI TIẾT HÀNG XUẤT -->
+      <div id="tabContentDetail" class="hidden">
+        <div class="overflow-x-auto custom-scroll max-h-[68vh]">
+          <table class="w-full text-left border-collapse text-[13px]">
+            <thead class="sticky top-0 z-10 bg-slate-100/95 backdrop-blur-xs text-slate-700 font-semibold border-b border-slate-200 whitespace-nowrap">
+              <tr>
+                <th class="py-3 px-3.5">Ngày</th>
+                <th class="py-3 px-3">Phiếu xuất</th>
+                <th class="py-3 px-3">Đơn hàng</th>
+                <th class="py-3 px-3">Kho</th>
+                <th class="py-3 px-3">Mã SP</th>
+                <th class="py-3 px-3">Tên sản phẩm</th>
+                <th class="py-3 px-3">Bộ</th>
+                <th class="py-3 px-3">Hoa văn</th>
+                <th class="py-3 px-3 text-right">SL</th>
+                <th class="py-3 px-3 text-right">Đơn giá</th>
+                <th class="py-3 px-3 text-right">CK (%)</th>
+                <th class="py-3 px-3 text-right">Tổng gồm VAT</th>
+                <th class="py-3 px-3.5 text-center">Tính DS</th>
+              </tr>
+            </thead>
+            <tbody id="detailTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+        <div class="px-4 sm:px-5 py-3 bg-slate-50/70 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-[13px] text-slate-600">
+          <div class="flex items-center gap-2">
+            <span>Hiển thị mỗi trang</span>
+            <select id="pageSizeSelect" onchange="changePageSize()" class="border border-slate-200 bg-white rounded-lg px-2.5 py-1 text-[13px] font-medium">
+              <option value="50">50 dòng</option>
+              <option value="100" selected>100 dòng</option>
+              <option value="250">250 dòng</option>
+            </select>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="changePage(-1)" id="prevPageBtn" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 font-medium ui-trans">Trước</button>
+            <span id="pageInfoLabel" class="font-semibold text-slate-800 px-1">Trang 1 / 1</span>
+            <button onclick="changePage(1)" id="nextPageBtn" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 font-medium ui-trans">Sau</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-4 text-center sm:text-left flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+    <span>Nguyễn Đức Anh &reg; · Hệ thống Quản Lý Doanh Số NPP QRC · Minh Long I</span>
+    <span id="footerSyncMeta">Google Sheet chung: Minh Long - Du Lieu Bao Gia</span>
+  </footer>
+
+  <!-- MODAL UPLOAD PDF -->
+  <div id="uploadModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-6xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="px-6 py-4 masthead-cobalt text-white flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold flex items-center gap-2">
+            <i class="fa-solid fa-file-arrow-up text-amber-300"></i> Nhập dữ liệu phiếu xuất PDF Minh Long I
+          </h3>
+          <p class="text-[13px] text-blue-100/85 mt-0.5">Tự động nhận diện Bảng thống kê Hà Nội, Bảng thống kê Nhà máy và Phiếu xuất lẻ</p>
+        </div>
+        <button onclick="closeUploadModal()" class="text-blue-200 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto custom-scroll space-y-4 flex-1">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div id="dropZone" onclick="document.getElementById('pdfInput').click()" class="lg:col-span-2 border-2 border-dashed border-slate-300 hover:border-blue-500 rounded-xl p-6 text-center cursor-pointer transition bg-slate-50 flex flex-col items-center justify-center">
+            <input type="file" id="pdfInput" accept=".pdf" multiple class="hidden" onchange="handlePdfFiles(this.files)" />
+            <div class="w-12 h-12 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-xl mb-2">
+              <i class="fa-solid fa-cloud-arrow-up"></i>
+            </div>
+            <p class="text-sm font-semibold text-slate-700">Nhấn để chọn hoặc kéo thả các file PDF vào đây</p>
+            <p class="text-xs text-slate-500 mt-1">Chọn 1 hoặc nhiều file PDF cùng lúc. Dữ liệu thừa sẽ tự động lọc bỏ.</p>
+          </div>
+
+          <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-3 text-[13px]">
+            <div class="font-bold text-slate-800">Quy tắc phân loại doanh số</div>
+            <label class="flex items-start gap-2 cursor-pointer">
+              <input type="checkbox" id="autoExcludeRule" checked onchange="reapplyAutoRuleOnPreview()" class="mt-0.5 rounded text-blue-600" />
+              <span class="text-slate-700 leading-snug">
+                Tự gán <strong>"KHÔNG"</strong> tính doanh số cho dòng có <strong>CK &lt; 25%</strong>, mã <strong>GT* (Giải tồn)</strong> hoặc bộ <strong>HEALTHY COOK</strong>.
+              </span>
+            </label>
+            <div>
+              <label class="block font-semibold text-slate-600 mb-1">Khi trùng Số phiếu xuất trên Sheet:</label>
+              <select id="importModeSelect" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white">
+                <option value="skip">Bỏ qua các phiếu xuất đã tồn tại (An toàn)</option>
+                <option value="overwrite">Ghi đè / Cập nhật lại phiếu xuất bị trùng</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div id="pdfFileReportBox" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs space-y-1.5"></div>
+        <div id="pdfDiagnosticBox" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-xs text-amber-900 space-y-1.5"></div>
+
+        <div id="pdfParseStatus" class="hidden bg-blue-50 border border-blue-200 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div id="pdfSummaryStats" class="font-medium text-blue-900"></div>
+          <button onclick="clearPreviewData()" class="text-rose-600 hover:underline font-semibold">Xoá danh sách chờ</button>
+        </div>
+
+        <div id="previewContainer" class="hidden border border-slate-200 rounded-xl overflow-hidden">
+          <div class="max-h-80 overflow-auto custom-scroll">
+            <table class="w-full text-left border-collapse text-xs whitespace-nowrap">
+              <thead class="bg-slate-100 text-slate-600 sticky top-0 z-10 border-b border-slate-200">
+                <tr>
+                  <th class="py-2.5 px-2.5">#</th>
+                  <th class="py-2.5 px-2.5">Ngày</th>
+                  <th class="py-2.5 px-2.5">Phiếu xuất</th>
+                  <th class="py-2.5 px-2.5">Đơn hàng</th>
+                  <th class="py-2.5 px-2.5">Trạng thái</th>
+                  <th class="py-2.5 px-2.5">Kho</th>
+                  <th class="py-2.5 px-2.5">Mã SP</th>
+                  <th class="py-2.5 px-2.5">Tên SP</th>
+                  <th class="py-2.5 px-2.5">Bộ</th>
+                  <th class="py-2.5 px-2.5">Hoa văn</th>
+                  <th class="py-2.5 px-2.5 text-right">SL</th>
+                  <th class="py-2.5 px-2.5 text-right">Đơn giá</th>
+                  <th class="py-2.5 px-2.5 text-right">CK%</th>
+                  <th class="py-2.5 px-2.5 text-right">Tổng gồm VAT</th>
+                  <th class="py-2.5 px-2.5 text-center">Tính DS</th>
+                </tr>
+              </thead>
+              <tbody id="previewTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-6 py-3.5 bg-slate-100 border-t border-slate-200 flex items-center justify-between">
+        <span class="text-xs text-slate-500">Mẹo: Bấm vào nút "Có/Không" ở cột cuối nếu muốn chỉnh tay trước khi lưu.</span>
+        <div class="flex items-center gap-2">
+          <button onclick="closeUploadModal()" class="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs sm:text-sm font-medium">Đóng</button>
+          <button id="savePdfBtn" onclick="saveParsedRecordsToSheet()" disabled class="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white text-xs sm:text-sm font-semibold shadow flex items-center gap-2 transition">
+            <i class="fa-solid fa-floppy-disk"></i> Lưu vào Google Sheet chung
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL ĐĂNG NHẬP QUẢN TRỊ (ADMIN) -->
+  <div id="adminModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden border border-slate-200">
+      <div class="px-5 py-4 masthead-cobalt text-white flex items-center justify-between">
+        <h3 class="text-sm sm:text-base font-bold flex items-center gap-2">
+          <i class="fa-solid fa-user-shield text-amber-300"></i> Mở khoá quyền Quản trị (Admin)
+        </h3>
+        <button onclick="closeAdminModal()" class="text-blue-200 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+      <div class="p-5 space-y-3.5">
+        <p class="text-xs text-slate-600 leading-relaxed">
+          Dùng chung mật khẩu Admin với phân hệ Báo giá / Hàng mượn để bật quyền: <strong>Nhập PDF, Chỉnh sửa Tính DS, Đồng bộ &amp; Mở Google Sheet chung</strong>.
+        </p>
+        <div class="relative">
+          <input
+            type="password"
+            id="adminPwdInput"
+            placeholder="Nhập mật khẩu Admin..."
+            onkeydown="if(event.key==='Enter') submitAdminLogin()"
+            class="w-full rounded-xl border border-slate-300 pl-3.5 pr-10 py-2.5 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+          />
+          <button type="button" onclick="toggleAdminPwdVisibility()" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-sm" title="Hiện / Ẩn mật khẩu">
+            <i id="adminPwdEyeIcon" class="fa-solid fa-eye"></i>
+          </button>
+        </div>
+        <label class="flex items-center gap-2 cursor-pointer text-xs text-slate-600 select-none">
+          <input type="checkbox" id="adminRememberChk" checked class="rounded text-blue-600" />
+          <span>Ghi nhớ đăng nhập Admin trên toàn hệ thống milo.ducanh.us</span>
+        </label>
+        <p id="adminErrorMsg" class="hidden text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"></p>
+        <div class="pt-1 flex items-center justify-end gap-2">
+          <button onclick="closeAdminModal()" class="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700">Huỷ</button>
+          <button id="adminSubmitBtn" onclick="submitAdminLogin()" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-unlock-keyhole"></i> Xác nhận
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL CẤU HÌNH GOOGLE SHEET CHUNG & MÃ CODE.GS (CHỈ ADMIN) -->
+  <div id="sheetConfigModal" class="fixed inset-0 bg-slate-900/65 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-xl w-full overflow-hidden border border-slate-200">
+      <div class="px-5 py-4 masthead-cobalt text-white flex items-center justify-between">
+        <div>
+          <h3 class="text-sm sm:text-base font-bold flex items-center gap-2">
+            <i class="fa-solid fa-database text-amber-300"></i> Kết nối Google Sheet Chung (12 Tab)
+          </h3>
+          <p class="text-xs text-blue-100/85 mt-0.5">Dùng chung file Minh Long - Du Lieu Bao Gia với Báo giá, Kiểm tồn &amp; Hàng mượn</p>
+        </div>
+        <button onclick="closeSheetConfigModal()" class="text-blue-200 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+      <div class="p-5 space-y-4 text-[13px] text-slate-700">
+        <div>
+          <label for="gasUrlInput" class="block font-semibold text-slate-800 mb-1.5">URL Google Apps Script Web App dùng chung</label>
+          <input id="gasUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-mono text-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+          <p class="text-xs text-slate-500 mt-1">Khi lưu URL tại đây, các trang Báo giá, Kiểm tồn và Hàng mượn trên cùng tên miền sẽ tự động cập nhật theo.</p>
+        </div>
+
+        <div id="gasPingResultBox" class="hidden rounded-xl px-3.5 py-2.5 text-xs font-medium border"></div>
+
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2 text-xs">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span class="font-bold text-slate-800">Cập nhật mã Apps Script hợp nhất (Code.gs):</span>
+            <div class="flex items-center gap-2">
+              <a id="modalOpenSheetLink" href="https://docs.google.com/spreadsheets/d/1zFyuoilawTcTmjXGaNyMf06ANJdiF8U8iOuSkPq3INM/edit" target="_blank" rel="noopener" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 font-semibold text-slate-700 flex items-center gap-1.5">
+                <i class="fa-solid fa-up-right-from-square text-[11px]"></i> Mở Sheet chung
+              </a>
+              <button type="button" onclick="copyUnifiedGasCode()" class="px-3 py-1.5 rounded-lg bg-[#132d59] hover:bg-[#1a3d78] text-white font-semibold flex items-center gap-1.5">
+                <i class="fa-solid fa-copy"></i> Sao chép mã Code.gs
+              </button>
+            </div>
+          </div>
+          <ol class="list-decimal pl-4 space-y-1 text-slate-600 leading-relaxed">
+            <li>Mở Sheet <strong>Minh Long - Du Lieu Bao Gia</strong> &rarr; <strong>Tiện ích mở rộng (Extensions)</strong> &rarr; <strong>Apps Script</strong>.</li>
+            <li>Xoá mã cũ trong <code class="px-1 bg-slate-200/70 rounded">Code.gs</code>, dán mã vừa sao chép vào và nhấn <strong>Lưu (Ctrl+S)</strong>.</li>
+            <li>Bấm <strong>Triển khai (Deploy)</strong> &rarr; <strong>Quản lý phiên bản triển khai (Manage deployments)</strong> &rarr; bấm biểu tượng cây bút <strong>Chỉnh sửa</strong> &rarr; chọn <strong>Phiên bản mới (New version)</strong> &rarr; <strong>Triển khai</strong> (giữ nguyên URL cũ, hoặc tạo bản triển khai mới rồi dán URL vào ô trên).</li>
+          </ol>
+        </div>
+
+        <div class="pt-1 flex items-center justify-between gap-2">
+          <button type="button" onclick="testSheetConnection()" class="px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5">
+            <i class="fa-solid fa-plug-circle-check text-blue-600"></i> Kiểm tra kết nối
+          </button>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="closeSheetConfigModal()" class="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium">Đóng</button>
+            <button type="button" onclick="saveSheetConfig()" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow">Lưu &amp; Tải lại</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL CÀI WEBAPP FULL-SCREEN KÈM ICON SỨ VÀNG LÊN IPHONE -->
+  <div id="iosIconModal" class="fixed inset-0 bg-slate-900/65 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200">
+      <div class="px-5 py-3.5 bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white flex items-center justify-between">
+        <h3 class="text-sm sm:text-base font-bold flex items-center gap-2">
+          <i class="fa-solid fa-mobile-screen-button text-amber-300"></i> Cài WebApp Full-Screen iPhone
+        </h3>
+        <button onclick="closeIosIconModal()" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+      <div class="p-5 space-y-4 text-xs sm:text-sm text-slate-700">
+        <div class="flex flex-col items-center text-center gap-2.5 bg-slate-50 border border-slate-200 rounded-xl p-4">
+          <img id="iosModalIconPreview" src="./apple-touch-icon.png?v=20261225a" alt="Icon Doanh Số QRC" class="w-24 h-24 rounded-[22px] shadow-lg ring-1 ring-slate-300" />
+          <div class="font-bold text-slate-800 text-sm">Doanh Số QRC · milo.ducanh.us/qrc</div>
+          <button onclick="downloadIosWebAppProfile()" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold shadow flex items-center justify-center gap-2 transition">
+            <i class="fa-solid fa-download"></i> Tải Bộ Cài WebApp Full-Screen (.mobileconfig)
+          </button>
+        </div>
+
+        <div class="space-y-1.5 text-xs leading-relaxed bg-blue-50/70 border border-blue-200/80 rounded-xl p-3.5 text-slate-700">
+          <p class="font-bold text-blue-950">Cách 1 (Nhanh nhất trên Safari): Bấm nút Chia sẻ &rarr; Thêm vào MH chính (Add to Home Screen).</p>
+          <p class="font-bold text-blue-950 pt-1">Cách 2 (Dùng bộ cài .mobileconfig ở trên):</p>
+          <ol class="list-decimal pl-4 space-y-1 font-medium text-slate-800">
+            <li>Bấm nút màu xanh ở trên trên iPhone &rarr; chọn <strong>Tải về (Download)</strong>.</li>
+            <li>Mở ứng dụng <strong>Tệp (Files)</strong> &rarr; chạm vào file <strong>DoanhSo_QRC_App</strong> vừa tải.</li>
+            <li>Mở <strong>Cài đặt (Settings)</strong> &rarr; bấm <strong>Đã tải về hồ sơ</strong> &rarr; bấm <strong>Cài đặt (Install)</strong>.</li>
+          </ol>
+        </div>
+
+        <div class="flex justify-end">
+          <button onclick="closeIosIconModal()" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold">Đóng</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./js/config.js?v=20261225a"></script>
+  <script src="./js/qrc-seed-data.js?v=20261225a"></script>
+  <script src="./js/gas-code.js?v=20261225a"></script>
+  <script src="./js/sheets-sync.js?v=20261225a"></script>
+  <script src="./js/app.js?v=20261225a"></script>
+</body>
+</html>
