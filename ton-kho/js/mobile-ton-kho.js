@@ -1156,9 +1156,6 @@
         const sess = raw ? JSON.parse(raw) : null;
         const isAdmin = Boolean(sess && (sess.verified || sess.password));
         qrcMob.style.display = isAdmin ? "" : "none";
-        if ((window.location.hostname || "").toLowerCase() === "milo.ducanh.us") {
-          qrcMob.setAttribute("href", "/qrc/");
-        }
       }
     } catch {}
     initPriceMap();

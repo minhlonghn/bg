@@ -31,16 +31,13 @@ let isAdmin = false;
 const PDFJS_CDN_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 
 function initSuiteLinks() {
-  const host = (window.location.hostname || '').toLowerCase();
-  const isCustomOrPages = host === 'milo.ducanh.us' || host.endsWith('.github.io');
-  const prefix = isCustomOrPages ? '/bg' : '..';
   const map = {
-    navSuiteQuote: `${prefix}/index.html`,
-    navSuiteStock: `${prefix}/ton-kho/index.html`,
-    navSuiteLoan: `${prefix}/hang-muon/index.html`,
-    navSuiteQuoteMob: `${prefix}/mobile.html?mobile=1`,
-    navSuiteStockMob: `${prefix}/ton-kho/mobile.html?mobile=1`,
-    navSuiteLoanMob: `${prefix}/hang-muon/mobile.html?mobile=1`
+    navSuiteQuote: '../index.html',
+    navSuiteStock: '../ton-kho/index.html',
+    navSuiteLoan: '../hang-muon/index.html',
+    navSuiteQuoteMob: '../mobile.html?mobile=1',
+    navSuiteStockMob: '../ton-kho/mobile.html?mobile=1',
+    navSuiteLoanMob: '../hang-muon/mobile.html?mobile=1'
   };
   Object.entries(map).forEach(([id, href]) => {
     const el = document.getElementById(id);
@@ -129,7 +126,7 @@ async function downloadIosWebAppProfile() {
   try {
     let rawB64 = '';
     try {
-      const resp = await fetch('./apple-touch-icon.png?v=20261225a');
+      const resp = await fetch('./apple-touch-icon.png?v=20261230a');
       if (resp.ok) {
         rawB64 = arrayBufferToBase64(await resp.arrayBuffer());
       }

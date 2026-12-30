@@ -2923,9 +2923,6 @@
     if (btn) btn.style.display = isAdmin ? "" : "none";
     if (qrcBtn) {
       qrcBtn.style.display = isAdmin ? "" : "none";
-      if ((window.location.hostname || "").toLowerCase() === "milo.ducanh.us") {
-        qrcBtn.setAttribute("href", "/qrc/");
-      }
     }
   }
 

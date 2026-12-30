@@ -1,6 +1,6 @@
 window.QRC_CONFIG = {
   APP_TITLE: "Doanh Số QRC · Minh Long I",
-  WEB_APP_PUBLIC_URL: "https://milo.ducanh.us/qrc/",
+  WEB_APP_PUBLIC_URL: "https://milo.ducanh.us/bg/doanh-so/",
   SPREADSHEET_ID: "1zFyuoilawTcTmjXGaNyMf06ANJdiF8U8iOuSkPq3INM",
   SPREADSHEET_URL: "https://docs.google.com/spreadsheets/d/1zFyuoilawTcTmjXGaNyMf06ANJdiF8U8iOuSkPq3INM/edit",
   DEFAULT_ADMIN_HASH: "ccf43a0f99e500a8374dcaf7ddd3de0b4c883c93af3b83b1a822258ec2dc905d",

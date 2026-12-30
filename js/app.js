@@ -1769,9 +1769,6 @@
     }
     if (navQrcBtn) {
       navQrcBtn.style.display = state.isAdmin ? "" : "none";
-      if ((window.location.hostname || "").toLowerCase() === "milo.ducanh.us") {
-        navQrcBtn.setAttribute("href", "/qrc/");
-      }
     }
     if (saveQuoteBtn) {
       saveQuoteBtn.style.display = state.isAdmin ? "" : "none";

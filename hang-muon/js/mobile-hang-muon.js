@@ -622,6 +622,8 @@
   function updateAuthGateUI(authorized) {
     $("mAdminGate").style.display = authorized ? "none" : "block";
     $("mLoanWorkspace").style.display = authorized ? "block" : "none";
+    const qrcMob = $("btnMNavQrcSales");
+    if (qrcMob) qrcMob.style.display = authorized ? "" : "none";
   }
 
   function bindEvents() {

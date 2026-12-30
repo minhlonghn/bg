@@ -308,9 +308,6 @@
     const navQrcMob = $("btnMNavQrcSales");
     if (navQrcMob) {
       navQrcMob.style.display = state.isAdmin ? "" : "none";
-      if ((window.location.hostname || "").toLowerCase() === "milo.ducanh.us") {
-        navQrcMob.setAttribute("href", "/qrc/");
-      }
     }
     const loginPanel = $("adminLoginPanel");
     const loggedPanel = $("adminLoggedPanel");
