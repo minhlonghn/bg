@@ -1,6 +1,6 @@
 /* ==========================================================================
-   Centralized Desktop Design System — Derived from Stringers DESIGN.md:
-   Champagne Trace — Light Appearance (Desktop Workspace Edition)
+   Centralized Desktop Design System — Royal Cobalt & Porcelain
+   Unified across Báo Giá, Kiểm Tồn, Hàng Mượn & Doanh Số QRC
    ========================================================================== */
 
 :root {
@@ -11,123 +11,133 @@
   --d-font-display: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", system-ui, sans-serif;
   --d-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* Surfaces — Champagne Trace Light (#F5F5F7 canvas, #FFFFFF panels, 1px #E3E3E7 hairlines, zero panel shadows) */
-  --d-canvas: #F5F5F7;
-  --d-surface: #FFFFFF;
-  --d-band: #FAFAFB;
-  --d-raised: #ECECEF;
-  --d-raised-strong: #E3E3E7;
-  --d-row-hover: #F7F7F9;
-  --d-row-focus: rgba(168, 138, 78, 0.055);
-  --d-header-bg: rgba(255, 255, 255, 0.94);
-  --d-scrim: rgba(17, 17, 19, 0.42);
-  --d-code-bg: #131314;
-  --d-code-ink: #F4F4F6;
+  /* Surfaces — Porcelain & Clean White Cards */
+  --d-canvas: #f5f7fb;
+  --d-surface: #ffffff;
+  --d-band: #f8fafc;
+  --d-raised: #f1f5f9;
+  --d-raised-strong: #e2e8f0;
+  --d-row-hover: rgba(248, 250, 252, 0.92);
+  --d-row-focus: rgba(29, 78, 216, 0.055);
+  --d-header-bg: linear-gradient(135deg, #0b1b36 0%, #132d59 55%, #0e2244 100%);
+  --d-scrim: rgba(15, 23, 42, 0.55);
+  --d-code-bg: #0f172a;
+  --d-code-ink: #f8fafc;
 
-  /* Ink Hierarchy (17.3:1 / 5.8:1 / 3.5:1 verified on light) */
-  --d-ink: #111113;
-  --d-ink-secondary: #66656B;
-  --d-ink-tertiary: #8A8990;
+  /* Royal Cobalt & Gold Accents */
+  --d-cobalt-950: #0c1e3c;
+  --d-cobalt-900: #132d59;
+  --d-cobalt-800: #1a3d78;
+  --d-cobalt-700: #1d4ed8;
+  --d-amber-500: #f59e0b;
+  --d-amber-400: #fbbf24;
 
-  /* Architectural Hairlines & Outlines */
-  --d-hairline: #E3E3E7;
-  --d-hairline-strong: #CFCFD6;
-  --d-outline: rgba(17, 17, 19, 0.14);
-  --d-outline-hover: rgba(17, 17, 19, 0.28);
+  /* Ink Hierarchy */
+  --d-ink: #0f172a;
+  --d-ink-secondary: #475569;
+  --d-ink-tertiary: #64748b;
 
-  /* Champagne Trace & Primary Action Discipline */
-  --d-cta-bg: #111113;
-  --d-cta-bg-hover: #27272B;
-  --d-cta-ink: #FFFFFF;
+  /* Borders & Outlines */
+  --d-hairline: #e2e8f0;
+  --d-hairline-strong: #cbd5e1;
+  --d-outline: #cbd5e1;
+  --d-outline-hover: #94a3b8;
 
-  --d-trace: #A88A4E;
-  --d-trace-ink: #7D6331;
-  --d-trace-haze: rgba(168, 138, 78, 0.11);
-  --d-trace-border: rgba(168, 138, 78, 0.34);
-  --d-trace-ring: rgba(168, 138, 78, 0.22);
+  /* Primary Action & Focus Ring */
+  --d-cta-bg: #132d59;
+  --d-cta-bg-hover: #1a3d78;
+  --d-cta-ink: #ffffff;
 
-  /* Delta Pair & Semantic Status Boxes (r6) */
-  --d-rise: #1F8F63;
-  --d-rise-bg: #DDF2E8;
-  --d-rise-border: rgba(31, 143, 99, 0.26);
+  --d-trace: #d97706;
+  --d-trace-ink: #132d59;
+  --d-trace-haze: #eff6ff;
+  --d-trace-border: #bfdbfe;
+  --d-trace-ring: rgba(29, 78, 216, 0.22);
 
-  --d-fall: #C0574F;
-  --d-fall-bg: #F8E3E1;
-  --d-fall-hover: #F3D3D0;
-  --d-fall-border: rgba(192, 87, 79, 0.28);
-  --d-fall-ring: rgba(192, 87, 79, 0.20);
+  /* Semantic Status Tokens */
+  --d-rise: #047857;
+  --d-rise-bg: #ecfdf5;
+  --d-rise-border: #a7f3d0;
 
-  --d-warn: #8A5A19;
-  --d-warn-bg: #F6ECDA;
-  --d-warn-border: rgba(138, 90, 25, 0.28);
+  --d-fall: #be123c;
+  --d-fall-bg: #fff1f2;
+  --d-fall-hover: #ffe4e6;
+  --d-fall-border: #fecdd3;
+  --d-fall-ring: rgba(190, 18, 60, 0.20);
 
-  /* Multi-Tier Radii Hierarchy (DESIGN.md rounded spec) */
+  --d-warn: #b45309;
+  --d-warn-bg: #fffbeb;
+  --d-warn-border: #fde68a;
+
+  /* Multi-Tier Radii Hierarchy (Matches Doanh Số QRC) */
   --d-r-delta: 6px;
-  --d-r-input: 9px;
+  --d-r-input: 8px;
   --d-r-tile: 12px;
   --d-r-panel: 16px;
-  --d-r-capsule: 9999px;
+  --d-r-capsule: 8px;
 
-  /* Motion & Floating Overlay Elevation (Zero panel shadows; subtle elevation only on floating popovers/modals) */
+  /* Motion & Elevation */
   --d-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --d-shadow-none: none;
-  --d-shadow-popover: 0 12px 32px rgba(17, 17, 19, 0.12), 0 1px 3px rgba(17, 17, 19, 0.06);
-  --d-shadow-modal: 0 24px 60px rgba(17, 17, 19, 0.20), 0 2px 10px rgba(17, 17, 19, 0.08);
+  --d-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --d-shadow-popover: 0 12px 32px rgba(15, 23, 42, 0.14), 0 1px 3px rgba(15, 23, 42, 0.08);
+  --d-shadow-modal: 0 24px 60px rgba(15, 23, 42, 0.24), 0 2px 10px rgba(15, 23, 42, 0.10);
 }
 
 /* ==========================================================================
-   Shared Desktop Top Module Switcher (Báo giá · Kiểm tồn · Hàng mượn)
+   Shared Desktop Top Module Switcher (Báo giá · Kiểm tồn · Hàng mượn · Doanh số QRC)
    ========================================================================== */
 .d-brand-cluster {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   min-width: 0;
   flex-shrink: 0;
 }
 
 .d-brand-divider {
   width: 1px;
-  height: 20px;
-  background: var(--d-hairline);
+  height: 22px;
+  background: rgba(255, 255, 255, 0.16);
   flex-shrink: 0;
 }
 
 .d-module-bar {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  padding: 3px;
-  background: var(--d-canvas);
-  border: 1px solid var(--d-hairline);
-  border-radius: var(--d-r-capsule);
+  gap: 4px;
+  padding: 0;
+  background: transparent;
+  border: 0;
 }
 
 .d-module-link {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 28px;
-  padding: 0 12px;
-  border-radius: var(--d-r-capsule);
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid transparent;
   font-family: var(--d-font-sans);
   font-size: 0.8125rem;
   font-weight: 500;
-  color: var(--d-ink-secondary);
+  color: rgba(219, 234, 254, 0.86);
   text-decoration: none;
   white-space: nowrap;
-  transition: background-color 150ms var(--d-ease), color 150ms var(--d-ease);
+  transition: background-color 160ms var(--d-ease), color 160ms var(--d-ease), border-color 160ms var(--d-ease);
 }
 
 .d-module-link:hover {
-  color: var(--d-ink);
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
 }
 
 .d-module-link.active {
-  background: var(--d-surface);
-  color: var(--d-ink);
+  background: rgba(251, 191, 36, 0.18);
+  color: #fde68a;
   font-weight: 600;
-  box-shadow: 0 0 0 1px var(--d-hairline);
+  border-color: rgba(251, 191, 36, 0.38);
+  box-shadow: none;
 }
 
 /* Keyboard Shortcut Pill inside Search Fields */
@@ -141,9 +151,9 @@
   gap: 3px;
   padding: 2px 7px;
   border-radius: 5px;
-  background: var(--d-canvas);
-  border: 1px solid var(--d-hairline);
-  color: var(--d-ink-tertiary);
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  color: #64748b;
   font-family: var(--d-font-sans);
   font-size: 11px;
   font-weight: 500;
@@ -159,28 +169,7 @@
   }
 }
 
-/* Signature Champagne Trace Rule (1.5px pale-gold line closed by 1 ringed dot — max 1 per screen) */
+/* Hide legacy Champagne line */
 .d-champagne-trace {
-  position: relative;
-  height: 1.5px;
-  background: linear-gradient(90deg, rgba(168, 138, 78, 0.18) 0%, var(--d-trace) 72%, var(--d-trace) 100%);
-  box-shadow: 0 1px 6px rgba(168, 138, 78, 0.22);
-}
-
-.summary-strip > .d-champagne-trace {
-  margin: 0 20px;
-}
-
-.d-champagne-trace::after {
-  content: "";
-  position: absolute;
-  right: 18px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--d-trace);
-  border: 2px solid var(--d-surface);
-  box-shadow: 0 0 0 3px rgba(168, 138, 78, 0.20);
+  display: none !important;
 }

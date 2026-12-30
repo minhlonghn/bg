@@ -329,22 +329,22 @@
       <svg class="ct-trace-svg" viewBox="0 0 ${w} ${h}">
         <defs>
           <linearGradient id="invHaze" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#A88A4E" stop-opacity="0.14"/>
-            <stop offset="100%" stop-color="#A88A4E" stop-opacity="0"/>
+            <stop offset="0%" stop-color="#1d4ed8" stop-opacity="0.16"/>
+            <stop offset="100%" stop-color="#1d4ed8" stop-opacity="0"/>
           </linearGradient>
           <filter id="invGlow" x="-10%" y="-20%" width="125%" height="150%">
             <feGaussianBlur stdDeviation="3.5"/>
           </filter>
         </defs>
-        <line x1="0" y1="${topY}" x2="${w}" y2="${topY}" stroke="rgba(0,0,0,0.06)" stroke-width="1"/>
-        <text x="2" y="${topY - 4}" fill="#8A8990" font-size="10.5">${fmtShort(maxVal)}</text>
-        <line x1="0" y1="${(topY + botY) / 2}" x2="${w}" y2="${(topY + botY) / 2}" stroke="rgba(0,0,0,0.06)" stroke-width="1"/>
-        <line x1="0" y1="${botY}" x2="${w}" y2="${botY}" stroke="rgba(0,0,0,0.08)" stroke-width="1"/>
+        <line x1="0" y1="${topY}" x2="${w}" y2="${topY}" stroke="rgba(15,23,42,0.06)" stroke-width="1"/>
+        <text x="2" y="${topY - 4}" fill="#64748b" font-size="10.5">${fmtShort(maxVal)}</text>
+        <line x1="0" y1="${(topY + botY) / 2}" x2="${w}" y2="${(topY + botY) / 2}" stroke="rgba(15,23,42,0.06)" stroke-width="1"/>
+        <line x1="0" y1="${botY}" x2="${w}" y2="${botY}" stroke="rgba(15,23,42,0.08)" stroke-width="1"/>
         <path d="${areaD}" fill="url(#invHaze)"/>
-        <path d="${d}" fill="none" stroke="#A88A4E" stroke-opacity="0.28" stroke-width="3" filter="url(#invGlow)"/>
-        <path d="${d}" fill="none" stroke="#A88A4E" stroke-width="1.6" stroke-linecap="round"/>
-        <circle cx="${last.x}" cy="${last.y}" r="8.5" fill="#A88A4E" fill-opacity="0.20"/>
-        <circle cx="${last.x}" cy="${last.y}" r="4.5" fill="#A88A4E" stroke="#F5F5F7" stroke-width="2"/>
+        <path d="${d}" fill="none" stroke="#1d4ed8" stroke-opacity="0.25" stroke-width="3" filter="url(#invGlow)"/>
+        <path d="${d}" fill="none" stroke="#132d59" stroke-width="1.8" stroke-linecap="round"/>
+        <circle cx="${last.x}" cy="${last.y}" r="8.5" fill="#1d4ed8" fill-opacity="0.18"/>
+        <circle cx="${last.x}" cy="${last.y}" r="4.5" fill="#132d59" stroke="#f5f7fb" stroke-width="2"/>
         ${ticks.join("")}
       </svg>`;
   }

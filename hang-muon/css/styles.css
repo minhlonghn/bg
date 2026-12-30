@@ -10,11 +10,11 @@
   --border: var(--d-hairline, #E3E3E7);
   --border-strong: var(--d-hairline-strong, #CFCFD6);
 
-  --accent: var(--d-ink, #111113);
-  --accent-hover: var(--d-cta-bg-hover, #27272B);
-  --accent-soft: var(--d-trace-haze, rgba(168, 138, 78, 0.11));
-  --trace-accent: var(--d-trace, #A88A4E);
-  --trace-ink: var(--d-trace-ink, #7D6331);
+  --accent: var(--d-cta-bg, #132d59);
+  --accent-hover: var(--d-cta-bg-hover, #1a3d78);
+  --accent-soft: var(--d-trace-haze, #eff6ff);
+  --trace-accent: var(--d-trace, #d97706);
+  --trace-ink: var(--d-trace-ink, #132d59);
 
   --ok-text: var(--d-rise, #1F8F63);
   --ok-bg: var(--d-rise-bg, #DDF2E8);
@@ -69,20 +69,22 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Header Masthead */
+/* Header Masthead (Royal Cobalt & Porcelain) */
 .app-header {
   position: sticky;
   top: 0;
   z-index: 40;
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(10px);
-  border-bottom: 1px solid var(--border);
+  background: linear-gradient(135deg, #0b1b36 0%, #132d59 55%, #0e2244 100%);
+  color: #ffffff;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 2px 8px rgba(11, 27, 54, 0.14);
 }
 
 .header-inner {
-  max-width: 1520px;
+  max-width: 1560px;
   margin: 0 auto;
   padding: 10px 24px;
+  min-height: 64px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -93,17 +95,19 @@ body {
 .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 11px;
   flex-shrink: 0;
 }
 
 .brand-logo {
-  width: 30px;
-  height: 30px;
-  border-radius: var(--radius-sm);
+  width: 38px;
+  height: 38px;
+  padding: 2px;
+  border-radius: 10px;
   object-fit: contain;
   background: #FFFFFF;
-  border: 1px solid var(--border);
+  border: 0;
+  box-shadow: 0 0 0 1px rgba(252, 211, 77, 0.55), 0 1px 2px rgba(0, 0, 0, 0.18);
 }
 
 .brand-text {
@@ -113,25 +117,25 @@ body {
 
 .brand-wordmark {
   font-size: 1.0625rem;
-  font-weight: 600;
-  letter-spacing: -0.025em;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   line-height: 1.2;
-  color: var(--text-primary);
+  color: #ffffff;
   white-space: nowrap;
 }
 
 .brand-meta {
   font-size: var(--text-xs);
-  color: var(--text-muted);
+  color: rgba(219, 234, 254, 0.82);
 }
 
 .segmented-nav {
   display: inline-flex;
   align-items: center;
-  background: var(--bg-page);
+  background: rgba(255, 255, 255, 0.1);
   padding: 3px;
-  border-radius: var(--radius-capsule);
-  border: 1px solid var(--border);
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
   gap: 2px;
   flex-wrap: wrap;
 }
@@ -140,30 +144,32 @@ body {
   appearance: none;
   border: 1px solid transparent;
   background: transparent;
-  color: var(--text-muted);
+  color: rgba(226, 232, 240, 0.88);
   font-family: inherit;
   font-size: var(--text-sm);
   font-weight: 500;
   padding: 5px 12px;
   min-height: 30px;
-  border-radius: var(--radius-capsule);
+  border-radius: 7px;
   cursor: pointer;
   white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  transition: background 0.15s, color 0.15s, border-color 0.15s;
+  transition: background 0.15s, color 0.15s, box-shadow 0.15s;
 }
 
 .seg-btn:hover {
-  color: var(--text-primary);
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .seg-btn.active {
-  background: var(--surface);
-  color: var(--text-primary);
+  background: #ffffff;
+  color: #132d59;
   font-weight: 600;
-  border-color: var(--border);
+  border-color: transparent;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
 }
 
 .nav-count {
@@ -174,15 +180,49 @@ body {
   height: 18px;
   padding: 0 5px;
   border-radius: 999px;
-  background: var(--d-raised, #ECECEF);
-  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.16);
+  color: #e2e8f0;
   font-size: 11px;
   font-weight: 600;
 }
 
 .seg-btn.active .nav-count {
-  background: var(--accent-soft);
-  color: var(--trace-ink);
+  background: #eff6ff;
+  color: #132d59;
+}
+
+.app-header .header-actions > .btn-quiet {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+.app-header .header-actions > .btn-quiet:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.app-header .header-actions > .btn-primary {
+  background: #f59e0b;
+  border-color: #f59e0b;
+  color: #020617;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
+}
+
+.app-header .header-actions > .btn-primary:hover:not(:disabled) {
+  background: #fbbf24;
+  border-color: #fbbf24;
+}
+
+.app-header .header-actions > .btn-danger-soft {
+  background: rgba(244, 63, 94, 0.22);
+  border-color: rgba(253, 164, 175, 0.4);
+  color: #ffe4e6;
+}
+
+.app-header .header-actions > .btn-danger-soft:hover:not(:disabled) {
+  background: rgba(244, 63, 94, 0.35);
 }
 
 .header-actions {
@@ -351,6 +391,7 @@ body {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
 .section-heading {
@@ -393,10 +434,10 @@ body {
 
 .metric-value {
   font-size: 1.625rem;
-  font-weight: 300;
-  letter-spacing: -0.035em;
-  color: var(--text-primary);
-  line-height: 1.18;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #0c1e3c;
+  line-height: 1.2;
 }
 
 .metric-value.is-danger { color: var(--danger-text); }
@@ -759,13 +800,13 @@ body {
   position: sticky;
   top: 0;
   z-index: 3;
-  background: var(--surface-subtle);
-  color: var(--text-muted);
-  font-size: 0.78125rem;
-  font-weight: 500;
+  background: #0e2244;
+  color: #ffffff;
+  font-size: 0.8125rem;
+  font-weight: 600;
   text-align: left;
-  padding: 10px 10px;
-  border-bottom: 1px solid var(--border);
+  padding: 11px 10px;
+  border-bottom: 1px solid #132d59;
   white-space: nowrap;
 }
 

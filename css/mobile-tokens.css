@@ -1,93 +1,100 @@
 /* ==========================================================================
-   Centralized Design Tokens — Locked to Stringers DESIGN.md:
-   Champagne Trace — Light Appearance (champagne-trace.md `colors.light`)
+   Centralized Mobile Design Tokens — Royal Cobalt & Porcelain
+   Unified across Báo Giá, Tồn Kho, Hàng Mượn & Doanh Số QRC
    ========================================================================== */
 
 :root,
 [data-style="champagne-light"],
-[data-style="champagne-trace"] {
+[data-style="champagne-trace"],
+[data-style="royal-cobalt"] {
   color-scheme: light;
 
-  --font-sf-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Be Vietnam Pro", "Segoe UI", sans-serif;
-  --font-sf-text: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Be Vietnam Pro", "Segoe UI", sans-serif;
+  --font-sf-display: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+  --font-sf-text: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 
-  /* Surfaces — Champagne Trace Light (#F5F5F7 canvas, #FFFFFF panels, 1px #E3E3E7 hairlines, zero shadow) */
-  --bg-canvas: #F5F5F7;
-  --bg-surface: #FFFFFF;
-  --bg-raised: #ECECEF;
-  --bg-raised-strong: #E3E3E7;
-  --bg-input: #F5F5F7;
-  --bg-overlay: rgba(17, 17, 19, 0.44);
+  /* Surfaces — Porcelain & Clean White Cards */
+  --bg-canvas: #f5f7fb;
+  --bg-surface: #ffffff;
+  --bg-raised: #f1f5f9;
+  --bg-raised-strong: #e2e8f0;
+  --bg-input: #f8fafc;
+  --bg-overlay: rgba(15, 23, 42, 0.55);
 
-  /* Ink & Typography Colors (17.3:1 / 5.8:1 / 3.5:1 contrast on light) */
-  --ink-primary: #111113;
-  --ink-text: #111113;
-  --ink-secondary: #66656B;
-  --ink-tertiary: #8A8990;
+  /* Ink & Typography Colors */
+  --ink-primary: #0f172a;
+  --ink-text: #0f172a;
+  --ink-secondary: #475569;
+  --ink-tertiary: #64748b;
 
-  /* Hairlines & Outlines */
-  --border-hairline: #E3E3E7;
-  --border-panel: #E3E3E7;
-  --border-outline: rgba(0, 0, 0, 0.14);
-  --grid-line: rgba(0, 0, 0, 0.06);
+  /* Borders & Outlines */
+  --border-hairline: #e2e8f0;
+  --border-panel: #e2e8f0;
+  --border-outline: #cbd5e1;
+  --grid-line: rgba(15, 23, 42, 0.06);
 
-  /* Champagne Trace & Delta Pair Discipline (Light Palette) */
-  --champagne-trace: #A88A4E;
-  --champagne-haze: rgba(168, 138, 78, 0.13);
-  --champagne-glow: rgba(168, 138, 78, 0.28);
+  /* Royal Cobalt & Warm Amber Accents */
+  --cobalt-950: #0c1e3c;
+  --cobalt-900: #132d59;
+  --cobalt-700: #1d4ed8;
+  --amber-500: #f59e0b;
+  --amber-400: #fbbf24;
 
-  --accent-primary: #111113;
-  --accent-data: #1F8F63;
-  --accent-wash: #ECECEF;
-  --accent-soft: #E3E3E7;
+  --champagne-trace: #1d4ed8;
+  --champagne-haze: rgba(29, 78, 216, 0.14);
+  --champagne-glow: rgba(29, 78, 216, 0.28);
 
-  --status-positive: #1F8F63;
-  --status-positive-bg: #DDF2E8;
-  --status-warn: #C0574F;
-  --status-warn-bg: #F8E3E1;
+  --accent-primary: #132d59;
+  --accent-data: #047857;
+  --accent-wash: #eff6ff;
+  --accent-soft: #dbeafe;
 
-  /* Zero Shadows per Champagne Trace DESIGN.md */
-  --shadow-card: none;
-  --shadow-dock: none;
-  --shadow-cta: none;
+  --status-positive: #047857;
+  --status-positive-bg: #ecfdf5;
+  --status-warn: #be123c;
+  --status-warn-bg: #fff1f2;
+
+  /* Soft Porcelain Shadows */
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-dock: 0 -2px 10px rgba(15, 23, 42, 0.05);
+  --shadow-cta: 0 2px 6px rgba(245, 158, 11, 0.25);
 
   /* Radii Hierarchy */
   --radius-delta: 6px;
-  --radius-meter: 2px;
+  --radius-meter: 3px;
   --radius-tile: 14px;
   --radius-card: 16px;
-  --radius-pill: 9999px;
+  --radius-pill: 10px;
   --radius-sheet: 22px;
 
   /* Spacing & Sizing */
   --screen-margin: 16px;
   --card-pad: 16px;
   --tile-pad: 14px;
-  --section-gap: 24px;
+  --section-gap: 22px;
   --capsule-height: 32px;
   --round-btn: 38px;
-  --pill-height: 48px;
+  --pill-height: 46px;
   --dock-height: 62px;
   --bottom-clearance: 104px;
 
-  /* Typography Scale — Light 300 tabular figures, Medium 500 names */
-  --title-size: 26px;
-  --title-weight: 500;
-  --title-tracking: -0.5px;
+  /* Typography Scale — Bold 700 Tabular Figures (Matches Doanh Số QRC) */
+  --title-size: 20px;
+  --title-weight: 700;
+  --title-tracking: -0.4px;
 
-  --hero-num-size: 44px;
-  --hero-num-weight: 300;
-  --hero-num-tracking: -1.5px;
+  --hero-num-size: 32px;
+  --hero-num-weight: 700;
+  --hero-num-tracking: -0.8px;
 
-  --section-size: 18px;
-  --section-weight: 500;
+  --section-size: 16.5px;
+  --section-weight: 700;
   --section-tracking: -0.25px;
 
-  --row-title-size: 15.5px;
-  --row-title-weight: 500;
-  --row-num-size: 21px;
-  --row-num-weight: 300;
-  --row-meta-size: 13px;
+  --row-title-size: 15px;
+  --row-title-weight: 600;
+  --row-num-size: 19px;
+  --row-num-weight: 700;
+  --row-meta-size: 12.5px;
 }

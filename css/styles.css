@@ -124,30 +124,23 @@ body {
 }
 
 /* =========================================================
-   SINGLE-LINE MASTHEAD & NAVIGATION
+   SINGLE-LINE ROYAL COBALT MASTHEAD & NAVIGATION
    ========================================================= */
 .app-header {
   position: sticky;
   top: 0;
   z-index: 50;
-  background: var(--glass-bg);
-  -webkit-backdrop-filter: blur(20px) saturate(1.35);
-  backdrop-filter: blur(20px) saturate(1.35);
-  border-bottom: 1px solid var(--glass-border);
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .app-header,
-  .modal-backdrop {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
+  background: linear-gradient(135deg, #0b1b36 0%, #132d59 55%, #0e2244 100%);
+  color: #FFFFFF;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 2px 8px rgba(11, 27, 54, 0.14);
 }
 
 .toolbar-main {
-  max-width: 1520px;
+  max-width: 1560px;
   margin: 0 auto;
-  padding: 11px 24px;
+  padding: 10px 24px;
+  min-height: 64px;
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
@@ -158,26 +151,28 @@ body {
 .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 11px;
   min-width: 0;
   flex-shrink: 0;
 }
 
 .brand-logo-img {
-  width: 30px;
-  height: 30px;
-  border-radius: 6px;
+  width: 38px;
+  height: 38px;
+  padding: 2px;
+  border-radius: 10px;
   object-fit: contain;
   background: #FFFFFF;
+  box-shadow: 0 0 0 1px rgba(252, 211, 77, 0.55), 0 1px 2px rgba(0, 0, 0, 0.18);
   flex-shrink: 0;
 }
 
 .brand-wordmark {
   margin: 0;
   font-size: var(--text-brand);
-  font-weight: 600;
-  letter-spacing: -0.025em;
-  color: var(--label-primary);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #FFFFFF;
   line-height: 1.2;
   white-space: nowrap;
 }
@@ -187,9 +182,14 @@ body {
   align-items: center;
   gap: 2px;
   padding: 3px;
-  background: var(--bg-segmented);
-  border-radius: var(--radius-capsule);
+  background: #f1f5f9;
+  border-radius: 10px;
   border: 1px solid var(--separator);
+}
+
+.app-header .segmented-control {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.16);
 }
 
 .tab-btn,
@@ -197,8 +197,8 @@ body {
   appearance: none;
   background: transparent;
   border: 1px solid transparent;
-  border-radius: var(--radius-capsule);
-  padding: 5px 14px;
+  border-radius: 7px;
+  padding: 5px 13px;
   min-height: 30px;
   font-family: inherit;
   font-size: var(--text-sm);
@@ -210,7 +210,7 @@ body {
   justify-content: center;
   gap: 5px;
   white-space: nowrap;
-  transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out), border-color 180ms var(--ease-out);
+  transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out), border-color 180ms var(--ease-out), box-shadow 180ms var(--ease-out);
 }
 
 .tab-btn:hover:not(.active),
@@ -220,10 +220,26 @@ body {
 
 .tab-btn.active,
 .type-switch-btn.active {
-  background: var(--bg-segmented-active);
-  color: var(--label-primary);
+  background: #FFFFFF;
+  color: #132d59;
   font-weight: 600;
-  border-color: var(--separator);
+  border-color: transparent;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+.app-header .tab-btn {
+  color: rgba(226, 232, 240, 0.88);
+}
+
+.app-header .tab-btn:hover:not(.active) {
+  color: #FFFFFF;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.app-header .tab-btn.active {
+  background: #FFFFFF;
+  color: #132d59;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
 }
 
 .tab-badge:empty {
@@ -231,10 +247,63 @@ body {
 }
 
 .tab-badge {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #132d59;
   font-variant-numeric: tabular-nums;
+}
+
+.app-header .tab-btn:not(.active) .tab-badge {
+  color: #fde68a;
+}
+
+.app-header .switch-label {
+  color: rgba(226, 232, 240, 0.9);
+}
+
+.app-header .switch-track {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.app-header .switch-control input:checked + .switch-track {
+  background: #f59e0b;
+}
+
+.app-header #btnNewQuote {
+  background: #f59e0b;
+  border-color: #f59e0b;
+  color: #020617;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
+}
+
+.app-header #btnNewQuote:hover {
+  background: #fbbf24;
+  border-color: #fbbf24;
+}
+
+.app-header .wb-popover > .wb-popover-trigger {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #FFFFFF;
+}
+
+.app-header .wb-popover > .wb-popover-trigger:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.app-header .wb-popover > .wb-popover-trigger .wb-chevron {
+  color: rgba(226, 232, 240, 0.85);
+}
+
+.app-header .wb-popover > .wb-popover-trigger.btn-admin-active {
+  background: rgba(16, 185, 129, 0.22) !important;
+  border-color: rgba(110, 231, 183, 0.42) !important;
+  color: #d1fae5 !important;
+}
+
+.app-header .wb-popover-panel {
+  color: var(--label-primary);
 }
 
 .toolbar-trailing {
@@ -523,6 +592,7 @@ body {
   background: var(--bg-surface);
   border: 1px solid var(--separator);
   border-radius: var(--radius-sheet);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
 .sheet-band {
@@ -1282,13 +1352,13 @@ details.terms-details[open] .terms-summary {
   position: sticky;
   top: 0;
   z-index: 4;
-  background: var(--bg-band);
-  color: var(--label-secondary);
+  background: #0e2244;
+  color: #ffffff;
   font-size: 0.78125rem;
-  font-weight: 500;
+  font-weight: 600;
   text-align: center;
-  padding: 9px 7px;
-  border-bottom: 1px solid var(--separator);
+  padding: 10px 7px;
+  border-bottom: 1px solid #132d59;
   white-space: nowrap;
 }
 
@@ -1634,15 +1704,15 @@ details.terms-details[open] .terms-summary {
 }
 
 /* =========================================================
-   STICKY CHAMPAGNE TRACE LEDGER FOOTER
+   STICKY ROYAL COBALT LEDGER FOOTER
    ========================================================= */
 .totals-sticky-dock {
   position: sticky;
   bottom: 0;
   z-index: 25;
-  background: rgba(255, 255, 255, 0.96);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
+  background: linear-gradient(135deg, #0b1b36 0%, #132d59 60%, #17376e 100%);
+  color: #ffffff;
+  border-top: 1px solid rgba(251, 191, 36, 0.32);
   border-bottom-left-radius: var(--radius-sheet);
   border-bottom-right-radius: var(--radius-sheet);
 }
@@ -1672,25 +1742,65 @@ details.terms-details[open] .terms-summary {
 
 .stat-label {
   font-size: 0.75rem;
-  color: var(--label-secondary);
+  color: rgba(219, 234, 254, 0.82);
   font-weight: 500;
 }
 
 .stat-value {
   font-size: 1.0625rem;
-  font-weight: 400;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
-  color: var(--label-primary);
+  color: #ffffff;
   line-height: 1.25;
 }
 
 .stat-value.grand {
-  color: var(--label-primary);
+  color: #fde68a;
   font-size: 1.625rem;
-  font-weight: 300;
-  letter-spacing: -0.035em;
+  font-weight: 700;
+  letter-spacing: -0.025em;
   line-height: 1.15;
+}
+
+.totals-sticky-dock .btn-secondary,
+.totals-sticky-dock .btn-excel {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.totals-sticky-dock .btn-secondary:hover:not(:disabled),
+.totals-sticky-dock .btn-excel:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.34);
+}
+
+.totals-sticky-dock .btn-primary,
+.totals-sticky-dock .btn-pdf {
+  background: #f59e0b;
+  border-color: #f59e0b;
+  color: #020617;
+  font-weight: 700;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+.totals-sticky-dock .btn-primary:hover:not(:disabled),
+.totals-sticky-dock .btn-pdf:hover:not(:disabled) {
+  background: #fbbf24;
+  border-color: #fbbf24;
+}
+
+.totals-sticky-dock .stat-vat-merged-badge {
+  background: rgba(16, 185, 129, 0.24);
+  color: #a7f3d0;
+  border: 1px solid rgba(110, 231, 183, 0.35);
+}
+
+.totals-sticky-dock .b2b-options-note {
+  background: rgba(251, 191, 36, 0.16);
+  border-color: rgba(251, 191, 36, 0.35);
+  color: #fde68a;
 }
 
 .totals-actions {
@@ -1745,10 +1855,11 @@ details.terms-details[open] .terms-summary {
 }
 
 .history-table th {
-  background: var(--bg-band);
-  color: var(--label-secondary);
+  background: #0e2244;
+  color: #ffffff;
   font-size: var(--text-sm);
   font-weight: 600;
+  border-bottom: 1px solid #132d59;
   white-space: nowrap;
 }
 
