@@ -1715,7 +1715,7 @@ async function parseSingleMinhLongPdf(file) {
 
 function parseHnPdfTokens(allPageTokens) {
   const results = [];
-  const state = { ngay: '', soHd: '', phieuXuat: '', chietKhau: 0, vat: 8, started: false };
+  const state = { ngay: '', soHd: '', phieuXuat: '', chietKhau: 0, vat: 10, started: false };
 
   for (const tokens of allPageTokens) {
     const rows = groupTokensIntoRows(tokens, 3.0);
@@ -1746,7 +1746,7 @@ function parseHnPdfTokens(allPageTokens) {
           state.soHd = hdMatch[1].toUpperCase();
           state.phieuXuat = state.soHd;
           state.chietKhau = 0;
-          state.vat = 8;
+          state.vat = 10;
         }
       }
 
@@ -1841,7 +1841,7 @@ function parseHnPdfTokens(allPageTokens) {
       if (donGia === 0 && thanhTien === 0) continue;
 
       const base = thanhTien > 0 ? thanhTien : sl * donGia;
-      const tongVat = Math.round(base * (1 - (state.chietKhau || 0) / 100) * (1 + (state.vat ?? 8) / 100) * 10) / 10;
+      const tongVat = Math.round(base * (1 - (state.chietKhau || 0) / 100) * (1 + (state.vat ?? 10) / 100) * 10) / 10;
 
       results.push({
         ngay: state.ngay,
@@ -2045,7 +2045,7 @@ function parseFlexibleSlipTokens(allPageTokens) {
     if (dhM) globalDonHang = dhM[1].trim().toUpperCase();
   }
 
-  let globalCk = 0, globalVat = 8;
+  let globalCk = 0, globalVat = 10;
   const ckM = fullText.match(/CK\s*:\s*([\d.,]+)\s*%/i);
   if (ckM) globalCk = parseSmartNum(ckM[1]);
   const vatM = fullText.match(/VAT\s*[:(]?\s*(\d{1,2})\s*%/i);

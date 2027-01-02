@@ -28,7 +28,7 @@
     warehouseTotals: [],
     priceMap: new Map(),
     priceZeroMap: new Map(),
-    vatRate: 8,
+    vatRate: 10,
     renderLimit: 50,
     smart: {
       panelOpen: false,
@@ -104,7 +104,7 @@
     state.priceMap = new Map();
     state.priceZeroMap = new Map();
 
-    let vatRate = 8;
+    let vatRate = 10;
     try {
       const settingsRaw = localStorage.getItem("ml_settings_cache_v1");
       if (settingsRaw) {
@@ -115,7 +115,7 @@
         }
       }
     } catch {
-      // keep 8%
+      // keep 10%
     }
     state.vatRate = vatRate;
 
@@ -154,7 +154,7 @@
     const base = Number(item && item.giaLe) || 0;
     if (base <= 0) return 0;
     if (state.smart.vatMode === "exc") return base;
-    return Math.round(base * (1 + (Number(state.vatRate) || 8) / 100));
+    return Math.round(base * (1 + (Number(state.vatRate) || 10) / 100));
   }
 
   function buildIndexFromSnapshot(snapshot) {
@@ -758,7 +758,7 @@
           soBg: `BG${iso.replace(/-/g, "")}/ML-01`,
           ngayBg: iso,
           chietKhauMacDinh: 10,
-          vatPercent: 8,
+          vatPercent: Number(state.vatRate) || 10,
           items: []
         };
       }
@@ -1111,12 +1111,13 @@
         if (!item) return;
         state.selectedItem = item;
         $("invDetailTitle").textContent = item.ten || item.msp;
-        const giaCoVat = item.giaLe > 0 ? Math.round(item.giaLe * (1 + (Number(state.vatRate) || 8) / 100)) : 0;
+        const vatPct = Number(state.vatRate) || 10;
+        const giaCoVat = item.giaLe > 0 ? Math.round(item.giaLe * (1 + vatPct / 100)) : 0;
         $("invDetailMeta").textContent = [
           `MSP: ${item.msp}`,
           item.bo ? `Bộ: ${item.bo}` : "",
           item.hoaVan ? `HV: ${item.hoaVan}` : "",
-          giaCoVat ? `Giá (+VAT): ${fmtNum(giaCoVat)} ₫ (chưa VAT: ${fmtNum(item.giaLe)} ₫)` : "",
+          giaCoVat ? `Giá (+VAT ${vatPct}%): ${fmtNum(giaCoVat)} ₫ (chưa VAT: ${fmtNum(item.giaLe)} ₫)` : "",
           item.dhGiuTon ? `ĐH giữ tồn: ${item.dhGiuTon}` : ""
         ]
           .filter(Boolean)

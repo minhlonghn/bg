@@ -29,9 +29,9 @@ window.APP_CONFIG = {
     tel_nvkd: "",
     email_nvkd: "",
     chiet_khau_mac_dinh: "10",
-    vat_percent: "8",
+    vat_percent: "10",
     hieu_luc_ngay: "30",
-    ghi_chu: "Giá trên đã bao gồm VAT (8%).",
+    ghi_chu: "Giá trên đã bao gồm VAT (10%).",
     pttt_title: "Bằng tiền mặt hoặc chuyển khoản.",
     pttt_line1: "Thanh toán 100% giá trị đơn hàng trước khi nhận hàng.",
     pttt_line2: "",
@@ -79,7 +79,7 @@ window.APP_CONFIG = {
     }
   ],
   B2B_DEFAULTS: {
-    ghi_chu: "- Báo giá trên đã bao gồm chi phí in ấn & VAT (8%).\n- Hỗ trợ vận chuyển đến 01 điểm tại Hà Nội (có thể phát sinh chi phí bốc xếp nếu điểm nhận hàng trên lầu).",
+    ghi_chu: "- Báo giá trên đã bao gồm chi phí in ấn & VAT (10%).\n- Hỗ trợ vận chuyển đến 01 điểm tại Hà Nội (có thể phát sinh chi phí bốc xếp nếu điểm nhận hàng trên lầu).",
     pttt_title: "",
     pttt_line1: "- Lần 1: 50% ngay sau khi kí hợp đồng.",
     pttt_line2: "- Lần 2: 50% số tiền còn lại sau khi nhận đủ hàng.",
@@ -237,3 +237,33 @@ window.APP_CONFIG = {
     }
   }
 };
+
+(function migrateVat10Default2027() {
+  try {
+    var MIGRATION_KEY = "ml_vat_10_migrated_2027";
+    if (localStorage.getItem(MIGRATION_KEY) === "1") return;
+    var settingsRaw = localStorage.getItem("ml_settings_cache_v1");
+    if (settingsRaw) {
+      var s = JSON.parse(settingsRaw);
+      if (s && typeof s === "object") {
+        if (String(s.vat_percent || "").trim() === "8") s.vat_percent = "10";
+        if (typeof s.ghi_chu === "string") {
+          s.ghi_chu = s.ghi_chu.replace(/VAT\s*\(8%\)/gi, "VAT (10%)");
+        }
+        localStorage.setItem("ml_settings_cache_v1", JSON.stringify(s));
+      }
+    }
+    var draftRaw = localStorage.getItem("ml_draft_quote_v1");
+    if (draftRaw) {
+      var d = JSON.parse(draftRaw);
+      if (d && typeof d === "object") {
+        if (Number(d.vatPercent) === 8) d.vatPercent = 10;
+        if (typeof d.ghiChu === "string") {
+          d.ghiChu = d.ghiChu.replace(/VAT\s*\(8%\)/gi, "VAT (10%)");
+        }
+        localStorage.setItem("ml_draft_quote_v1", JSON.stringify(d));
+      }
+    }
+    localStorage.setItem(MIGRATION_KEY, "1");
+  } catch (e) {}
+})();

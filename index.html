@@ -297,7 +297,7 @@
                   <div class="terms-fields">
                     <div class="field">
                       <label for="fGhiChu">Nội dung ghi chú (hỗ trợ xuống dòng)</label>
-                      <textarea id="fGhiChu" class="textarea textarea-compact" rows="2" placeholder="Giá trên đã bao gồm VAT (8%)."></textarea>
+                      <textarea id="fGhiChu" class="textarea textarea-compact" rows="2" placeholder="Giá trên đã bao gồm VAT (10%)."></textarea>
                     </div>
                     <div class="field">
                       <label for="fDiaDiemGiaoHang">Địa điểm nhận / giao hàng</label>
@@ -377,7 +377,7 @@
                   <button type="button" id="btnApplyAllDiscount" class="btn btn-secondary btn-sm" title="Áp dụng % chiết khấu này cho toàn bộ các dòng trong bảng">Áp tất cả</button>
                   <div class="wb-inline-control" title="Thuế suất VAT (%)">
                     <label for="fVatPercent" class="wb-ctrl-prefix">VAT %</label>
-                    <input type="number" id="fVatPercent" class="input input-num-center wb-pct-input" min="0" max="100" step="1" value="8">
+                    <input type="number" id="fVatPercent" class="input input-num-center wb-pct-input" min="0" max="100" step="1" value="10">
                   </div>
                   <label class="wb-vat-merge-pill" for="fHideVatQuick" title="Ẩn dòng thuế VAT ở cuối bảng và tự cộng gộp VAT thẳng vào đơn giá từng sản phẩm (dùng khi báo khách lẻ)">
                     <input type="checkbox" id="fHideVatQuick">
@@ -524,7 +524,7 @@
                     <span id="statSubtotal" class="stat-value">0</span>
                   </div>
                   <div id="statVatItem" class="stat-item">
-                    <span id="statVatTitle" class="stat-label">VAT (<span id="statVatLabel">8</span>%)</span>
+                    <span id="statVatTitle" class="stat-label">VAT (<span id="statVatLabel">10</span>%)</span>
                     <span id="statVat" class="stat-value">0</span>
                   </div>
                   <div class="stat-item stat-item-grand">
@@ -1355,19 +1355,19 @@
   <input type="file" id="rowImageFileInput" accept="image/*" hidden aria-hidden="true">
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./js/config.js?v=20261223b"></script>
+  <script src="./js/config.js?v=20270102a"></script>
   <script src="./js/header-asset.js?v=20261216d"></script>
   <script src="./js/products-data.js"></script>
   <script src="./js/dmsx-2026.js?v=20261225a"></script>
-  <script src="./js/gas-code.js?v=20261225b"></script>
+  <script src="./js/gas-code.js?v=20270102a"></script>
   <script src="./js/sheets-api.js?v=20261224a"></script>
   <script src="./js/vendor/qrcode.min.js"></script>
   <script src="./js/vietqr.js?v=20261223b"></script>
-  <script src="./js/quotation-template.js?v=20261223b"></script>
+  <script src="./js/quotation-template.js?v=20270102a"></script>
   <script src="./js/vendor/exceljs.min.js"></script>
   <script src="./js/excel-exporter.js?v=20261223b"></script>
-  <script src="./js/contract-handover.js?v=20261224a"></script>
-  <script src="./js/app.js?v=20261230a"></script>
+  <script src="./js/contract-handover.js?v=20270102a"></script>
+  <script src="./js/app.js?v=20270102a"></script>
   <script src="./js/quote-stock-checker.js?v=20261225a"></script>
 </body>
 </html>

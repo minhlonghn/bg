@@ -38,7 +38,7 @@
     isSyncing: false,
     priceMap: new Map(),
     priceZeroMap: new Map(),
-    vatRate: 8,
+    vatRate: 10,
     smart: {
       metric: "TT", // "TT" | "TA"
       scope: "HN", // "HN" | "NM" | "ALL"
@@ -176,7 +176,7 @@
     state.priceMap = new Map();
     state.priceZeroMap = new Map();
 
-    let vatRate = 8;
+    let vatRate = 10;
     try {
       const settingsRaw = localStorage.getItem("ml_settings_cache_v1");
       if (settingsRaw) {
@@ -187,7 +187,7 @@
         }
       }
     } catch {
-      // keep default 8%
+      // keep default 10%
     }
     state.vatRate = vatRate;
 
@@ -223,7 +223,7 @@
       const stripped = raw.replace(/^0+/, "");
       if (stripped) giaChuaVat = state.priceZeroMap.get(stripped) || 0;
     }
-    const vatRate = Number(state.vatRate != null ? state.vatRate : 8);
+    const vatRate = Number(state.vatRate != null ? state.vatRate : 10);
     const giaCoVat = giaChuaVat > 0 ? Math.round(giaChuaVat * (1 + vatRate / 100)) : 0;
     return { giaChuaVat, giaCoVat, vatRate };
   }

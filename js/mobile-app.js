@@ -243,9 +243,9 @@
       telNvkd: (activeRep && activeRep.tel) || s.tel_nvkd || "",
       emailNvkd: (activeRep && activeRep.email) || s.email_nvkd || "",
       chietKhauMacDinh: Number(s.chiet_khau_mac_dinh != null ? s.chiet_khau_mac_dinh : 10),
-      vatPercent: Number(s.vat_percent != null ? s.vat_percent : 8),
+      vatPercent: Number(s.vat_percent != null ? s.vat_percent : 10),
       diaDanhKy: s.dia_danh_ky || "Hà Nội",
-      ghiChu: s.ghi_chu || "Giá trên đã bao gồm VAT (8%).",
+      ghiChu: s.ghi_chu || `Giá trên đã bao gồm VAT (${Number(s.vat_percent != null ? s.vat_percent : 10)}%).`,
       ptttTitle: s.pttt_title || "Bằng tiền mặt hoặc chuyển khoản.",
       ptttLine1: s.pttt_line1 || "Thanh toán 100% giá trị đơn hàng trước khi nhận hàng.",
       ptttLine2: s.pttt_line2 || "",
@@ -652,7 +652,7 @@
     $("mSelQuoteType").value = q.quoteType || "standard";
     $("mSoBg").value = q.soBg || "";
     $("mDefaultCk").value = q.chietKhauMacDinh != null ? q.chietKhauMacDinh : 10;
-    $("mVatPct").value = q.vatPercent != null ? q.vatPercent : 8;
+    $("mVatPct").value = q.vatPercent != null ? q.vatPercent : 10;
     if ($("mHideVat")) $("mHideVat").checked = Boolean(q.hideVat);
     if ($("mHideRetailPrice")) $("mHideRetailPrice").checked = Boolean(q.hideRetailPrice);
     if ($("mHideDiscount")) $("mHideDiscount").checked = Boolean(q.hideDiscount);
@@ -1625,7 +1625,11 @@
     });
 
     $("mVatPct").addEventListener("input", (e) => {
-      state.quote.vatPercent = Math.min(100, Math.max(0, Number(e.target.value) || 0));
+      const nextVat = Math.min(100, Math.max(0, Number(e.target.value) || 0));
+      state.quote.vatPercent = nextVat;
+      if (typeof state.quote.ghiChu === "string" && /VAT\s*\(\d+%\)/i.test(state.quote.ghiChu)) {
+        state.quote.ghiChu = state.quote.ghiChu.replace(/VAT\s*\(\d+%\)/gi, `VAT (${nextVat}%)`);
+      }
       persistDraft();
       renderQuoteView();
     });
@@ -1636,7 +1640,7 @@
       if (state.quote.hideVat && /^Giá trên đã bao gồm VAT\s*\(\d+(?:[.,]\d+)?%\)\.?$/i.test(curNote)) {
         state.quote.ghiChu = "";
       } else if (!state.quote.hideVat && !curNote && state.quote.quoteType !== "b2b") {
-        state.quote.ghiChu = `Giá trên đã bao gồm VAT (${state.quote.vatPercent || 8}%).`;
+        state.quote.ghiChu = `Giá trên đã bao gồm VAT (${state.quote.vatPercent || 10}%).`;
       }
       const nextBank = getEffectiveBankPreset(state.quote.headerUnit, state.quote.hideVat);
       if (nextBank) {

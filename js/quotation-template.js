@@ -155,7 +155,7 @@
     const opts = quoteOrOpts && typeof quoteOrOpts === "object" ? quoteOrOpts : {};
     const isB2b = opts.quoteType === "b2b";
     const hideVat = Boolean(opts.hideVat);
-    const vatRate = Number(vatPercent != null ? vatPercent : 8);
+    const vatRate = Number(vatPercent != null ? vatPercent : 10);
     const vatFactor = 1 + vatRate / 100;
 
     let totalQty = 0;

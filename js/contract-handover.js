@@ -406,7 +406,7 @@
 
   function computeContractLines(quote, splitB2bFees) {
     const isB2b = quote && quote.quoteType === "b2b";
-    const vatRate = Number(quote && quote.vatPercent != null ? quote.vatPercent : 8);
+    const vatRate = Number(quote && quote.vatPercent != null ? quote.vatPercent : 10);
     const items = Array.isArray(quote && quote.items) ? quote.items : [];
     const lines = [];
     let stt = 0;
@@ -1332,7 +1332,7 @@
   // =========================================================================
 
   function computeHandoverTotals(handoverData) {
-    const vatRate = Number(handoverData.vatPercent != null ? handoverData.vatPercent : 8);
+    const vatRate = Number(handoverData.vatPercent != null ? handoverData.vatPercent : 10);
     const activeItems = (handoverData.items || []).filter(
       (it) => it.selected !== false && Math.max(0, Number(it.deliverQty) || 0) > 0
     );
@@ -2674,7 +2674,7 @@ ${bodyInner}
       handoverDate: isoToday(),
       signLocation: "Hà Nội",
       showPrice: Boolean(profile.defaultHandoverShowPrice),
-      vatPercent: Number(quote.vatPercent != null ? quote.vatPercent : 8),
+      vatPercent: Number(quote.vatPercent != null ? quote.vatPercent : 10),
 
       buyerName: (savedContract && savedContract.buyerName) || custMem.companyName || quote.tenKhachHang || "",
       buyerAddress: resolvedCompanyAddr,

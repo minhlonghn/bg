@@ -31,3 +31,33 @@ window.INVENTORY_CONFIG = {
     KVG: "Kho Vàng / Gia Công (KVG)"
   }
 };
+
+(function migrateVat10Default2027() {
+  try {
+    var MIGRATION_KEY = "ml_vat_10_migrated_2027";
+    if (localStorage.getItem(MIGRATION_KEY) === "1") return;
+    var settingsRaw = localStorage.getItem("ml_settings_cache_v1");
+    if (settingsRaw) {
+      var s = JSON.parse(settingsRaw);
+      if (s && typeof s === "object") {
+        if (String(s.vat_percent || "").trim() === "8") s.vat_percent = "10";
+        if (typeof s.ghi_chu === "string") {
+          s.ghi_chu = s.ghi_chu.replace(/VAT\s*\(8%\)/gi, "VAT (10%)");
+        }
+        localStorage.setItem("ml_settings_cache_v1", JSON.stringify(s));
+      }
+    }
+    var draftRaw = localStorage.getItem("ml_draft_quote_v1");
+    if (draftRaw) {
+      var d = JSON.parse(draftRaw);
+      if (d && typeof d === "object") {
+        if (Number(d.vatPercent) === 8) d.vatPercent = 10;
+        if (typeof d.ghiChu === "string") {
+          d.ghiChu = d.ghiChu.replace(/VAT\s*\(8%\)/gi, "VAT (10%)");
+        }
+        localStorage.setItem("ml_draft_quote_v1", JSON.stringify(d));
+      }
+    }
+    localStorage.setItem(MIGRATION_KEY, "1");
+  } catch (e) {}
+})();

@@ -318,7 +318,7 @@
     const bankMatch = getBankPresetForHeader(unit);
     const today = isoToday();
     const ck = Number(s.chiet_khau_mac_dinh != null ? s.chiet_khau_mac_dinh : 10);
-    const vat = Number(s.vat_percent != null ? s.vat_percent : 8);
+    const vat = Number(s.vat_percent != null ? s.vat_percent : 10);
     const validDays = Number(s.hieu_luc_ngay != null ? s.hieu_luc_ngay : 30);
     const rememberedRep = loadActiveRep();
     return {
@@ -616,7 +616,7 @@
 
     const s = state.settings || cfg.DEFAULT_SETTINGS;
     const b2bDef = cfg.B2B_DEFAULTS || {};
-    const stdGhiChu = (s.ghi_chu || `Giá trên đã bao gồm VAT (${q.vatPercent || 8}%).`).trim();
+    const stdGhiChu = (s.ghi_chu || `Giá trên đã bao gồm VAT (${q.vatPercent || 10}%).`).trim();
     const b2bGhiChu = (b2bDef.ghi_chu || "").trim();
 
     q.quoteType = target;
@@ -744,7 +744,7 @@
     $("fSoBg").value = q.soBg || "";
     $("fNgayBg").value = q.ngayBg || "";
     $("fHieuLucDen").value = q.hieuLucDen || "";
-    $("fVatPercent").value = q.vatPercent != null ? q.vatPercent : 8;
+    $("fVatPercent").value = q.vatPercent != null ? q.vatPercent : 10;
     if ($("fHideVat")) $("fHideVat").checked = Boolean(q.hideVat);
     if ($("fHideVatQuick")) $("fHideVatQuick").checked = Boolean(q.hideVat);
     if ($("fHideDiscount")) $("fHideDiscount").checked = Boolean(q.hideDiscount);
@@ -1038,7 +1038,7 @@
     const tbody = $("itemsTbody");
     const items = state.quote.items;
     const isB2b = state.quote.quoteType === "b2b";
-    const vatRate = Number(state.quote.vatPercent != null ? state.quote.vatPercent : 8);
+    const vatRate = Number(state.quote.vatPercent != null ? state.quote.vatPercent : 10);
     const imgTpl = state.settings.image_url_template || cfg.IMAGE_URL_TEMPLATE;
     const colSpanEmpty = isB2b ? 15 : 13;
 
@@ -1427,7 +1427,7 @@
       soBg: String(q.soBg || "").trim(),
       ngayBg: String(q.ngayBg || ""),
       hieuLucDen: String(q.hieuLucDen || ""),
-      vatPercent: Number(q.vatPercent != null ? q.vatPercent : 8),
+      vatPercent: Number(q.vatPercent != null ? q.vatPercent : 10),
       hideVat: Boolean(q.hideVat),
       hideDiscount: Boolean(q.hideDiscount),
       hideRetailPrice: Boolean(q.hideRetailPrice),
@@ -2091,9 +2091,11 @@
           $("quickDiscount").value = $("fGlobalDiscount").value;
         }
         if (id === "fVatPercent") {
-          const v = $("fVatPercent").value || "8";
+          const v = $("fVatPercent").value || "10";
           if (/^Giá trên đã bao gồm VAT \(\d+%\)\.?$/i.test($("fGhiChu").value.trim())) {
             $("fGhiChu").value = `Giá trên đã bao gồm VAT (${v}%).`;
+          } else if (/VAT\s*\(\d+%\)/i.test($("fGhiChu").value)) {
+            $("fGhiChu").value = $("fGhiChu").value.replace(/VAT\s*\(\d+%\)/gi, `VAT (${v}%)`);
           }
         }
         readFormIntoQuote();
@@ -2240,7 +2242,7 @@
       if ($("fHideVatQuick")) $("fHideVatQuick").checked = checked;
       if ($("fGhiChu")) {
         const curNote = $("fGhiChu").value.trim();
-        const vatPct = $("fVatPercent") ? ($("fVatPercent").value || "8") : "8";
+        const vatPct = $("fVatPercent") ? ($("fVatPercent").value || "10") : "10";
         if (checked && /^Giá trên đã bao gồm VAT\s*\(\d+(?:[.,]\d+)?%\)\.?$/i.test(curNote)) {
           $("fGhiChu").value = "";
         } else if (!checked && !curNote && state.quote.quoteType !== "b2b") {
@@ -2506,7 +2508,7 @@
           Math.max(0, Math.round(Number(item.giaIn) || 0)) +
           Math.max(0, Math.round(Number(item.giaHop) || 0)) +
           Math.max(0, Math.round(Number(item.giaTui) || 0));
-        const vatRate = Number(state.quote.vatPercent != null ? state.quote.vatPercent : 8);
+        const vatRate = Number(state.quote.vatPercent != null ? state.quote.vatPercent : 10);
         const thanhTienB2b = Math.round((Number(item.sl) || 0) * donGiaB2b);
         const tongCongB2b = Math.round(thanhTienB2b * (1 + vatRate / 100));
         const unitCell = tr.querySelector(".b2b-unit-cell");
@@ -2514,7 +2516,7 @@
         tr.querySelector(".line-total-cell").textContent =
           item.sl === 0 || tongCongB2b === 0 ? "-" : tpl.fmtMoney(tongCongB2b);
       } else {
-        const vatRate = Number(state.quote.vatPercent != null ? state.quote.vatPercent : 8);
+        const vatRate = Number(state.quote.vatPercent != null ? state.quote.vatPercent : 10);
         const vatFactor = 1 + vatRate / 100;
         const giaLeNum = Math.max(0, Number(item.giaLe) || 0);
         const giaBanNum = Math.max(0, Number(item.giaBan) || 0);
